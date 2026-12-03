@@ -1,5 +1,5 @@
 /* OneSlip service worker: keeps the app working with no internet. Built by tools/build.py. */
-const CACHE = 'oneslip-a974980066af';
+const CACHE = 'oneslip-c619b837fbd2';
 const SHELL = ["index.html", "manifest.webmanifest", "fonts/bricolage.woff2", "fonts/plex.woff2", "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png", "icons/apple-touch-icon.png", "icons/favicon-48.png", "icons/icon.svg"];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(u => new Request(u, {cache: 'reload'})))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {

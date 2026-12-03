@@ -399,7 +399,7 @@ details.card[open] summary{margin-bottom:10px}
 'use strict';
 /* OneSlip 2: sample data for the practice build.
    Bookmaker lists, fixtures, markets and prices are examples. Nothing here is a live feed. */
-const VERSION = '2.0.1';
+const VERSION = '2.0.2';
 
 const LEVELS = {
   1: {name:'Code handoff', line:'No sign-in. Your slip travels as a booking code.', what:'OneSlip turns your slip into a booking code and opens the bookmaker with the slip loaded. You confirm the bet in their app. Nothing is stored.'},
@@ -667,6 +667,8 @@ function gapItems(mk, t){
 /* ---------- state, kept on this device ---------- */
 const KEY = 'oneslip.v2';
 let storageOK = true, S = null;
+/* the country whose time zone this phone is in, or null when it is none of ours */
+function tzMarket(){ try{ const tz = Intl.DateTimeFormat().resolvedOptions().timeZone; return ORDER.find(k => MARKETS[k].tz.indexOf(tz) >= 0) || null; }catch(e){ return null; } }
 function guessMarket(){ try{ const tz = Intl.DateTimeFormat().resolvedOptions().timeZone; return ORDER.find(k => MARKETS[k].tz.indexOf(tz) >= 0) || 'CM'; }catch(e){ return 'CM'; } }
 function fresh(){
   return {v:2, market:guessMarket(), auto:true, theme:'auto', user:null, signedIn:false, links:{}, vlinks:{},
@@ -1165,8 +1167,8 @@ function sheetLegal(){
     '<h3>Not advice</h3><p>Value picks and edges are estimates made from sample prices. They are not tips and not financial advice.</p></div></div>';
 }
 function sheetMarket(){
-  return head('Choose your country') + '<div class="sheet-body"><p class="sub">OneSlip shows the bookmakers and markets you can use where you are.</p><div class="stack" role="radiogroup" aria-label="Country">' +
-    ORDER.map(k => { const pv = openNames(k); return '<button class="row" role="radio" data-act="country" data-v="' + k + '" aria-checked="' + (k === S.market) + '"><span class="cc">' + k + '</span><span class="grow"><b>' + esc(MARKETS[k].name) + '</b><span class="sub">' + MARKETS[k].books.length + ' bookmakers · ' + (pv.length ? pv.join(' and ') : 'no prediction market') + '</span></span><span class="rad"></span></button>'; }).join('') + '</div></div>';
+  return head('Choose your country') + '<div class="sheet-body"><p class="sub">OneSlip shows the bookmakers and markets you can use where you are.</p><div class="stack" role="radiogroup" aria-label="Country"><button class="row" role="radio" data-act="countryAuto" aria-checked="' + !!S.auto + '"><span class="cc">GPS</span><span class="grow"><b>Match my location</b><span class="sub">Country and currency follow this phone' + (S.auto ? '. Now: ' + esc(M().name) + ', ' + M().cur : '') + '</span></span><span class="rad"></span></button>' +
+    ORDER.map(k => { const pv = openNames(k); return '<button class="row" role="radio" data-act="country" data-v="' + k + '" aria-checked="' + (k === S.market && !S.auto) + '"><span class="cc">' + k + '</span><span class="grow"><b>' + esc(MARKETS[k].name) + '</b><span class="sub">' + MARKETS[k].books.length + ' bookmakers · ' + (pv.length ? pv.join(' and ') : 'no prediction market') + '</span></span><span class="rad"></span></button>'; }).join('') + '</div></div>';
 }
 
 /* compare one match across every bookmaker, plus the prediction markets when they list it */
@@ -1625,7 +1627,8 @@ const ACT = {
   /* account and connections */
   signIn(){ if(!S.user) return openSheet('account'); S.signedIn = true; toast('Welcome back, ' + S.user.name + '.'); refresh(); },
   signOut(){ S.signedIn = false; UI.chat = []; toast('Signed out. Your connections are kept for next time.'); refresh(); },
-  country(d){ if(!MARKETS[d.v]) return; if(d.v === S.market) return closeSheet(); S.market = d.v; S.auto = false; S.slip = fresh().slip; closeSheet(); toast('Now showing ' + M().name); },
+  country(d){ if(!MARKETS[d.v]) return; if(d.v === S.market){ S.auto = false; return closeSheet(); } S.market = d.v; S.auto = false; S.slip = fresh().slip; closeSheet(); toast('Now showing ' + M().name); },
+  countryAuto(){ S.auto = true; const g = tzMarket(); if(g && g !== S.market){ S.market = g; S.slip = fresh().slip; } closeSheet(); toast(g ? 'Matched to ' + M().name + '. Prices now show in ' + M().cur + '.' : 'Your phone is outside our nine countries. Staying on ' + M().name + '.'); },
   connect(d){ startConnect(d.kind, d.id); },
   cnNext(){
     const c = UI.cn; if(!c || c.step >= cnSteps().length) return; c.step++;
@@ -1686,6 +1689,8 @@ function boot(){
   load();
   const q = /[?&]dark=([01])/.exec(QS); if(q) UI.sysDark = q[1] === '1';
   if(TEST && typeof TEST.now === 'number') G.__NOW = TEST.now;
+  /* country and currency follow the phone while "match my location" is on */
+  if(S.auto){ const g = tzMarket(); if(g && g !== S.market){ S.market = g; S.slip = fresh().slip; } }
   applyTheme(); S.visits = (S.visits || 0) + 1; UI.online = navigator.onLine !== false;
   $('#aboutPanel').innerHTML = aboutHTML(); PERSON = $('#acctBtn').innerHTML;
   const tab = (location.hash || '').slice(1); UI.tab = TABS.indexOf(tab) < 0 ? 'feed' : tab;
