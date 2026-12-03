@@ -1,0 +1,9 @@
+OneSlip practice build.
+
+Fonts packed with the app, both under the SIL Open Font License 1.1:
+- Bricolage Grotesque, (c) The Bricolage Grotesque Project Authors. Licence: fonts/OFL-BricolageGrotesque.txt
+- "OneSlip Text" is a cut-down copy of IBM Plex Sans, (c) IBM Corp. It carries a new name because the licence
+  reserves the name "Plex" for the original files. Licence: fonts/OFL-IBMPlexSans.txt
+
+Bookmaker and market names appear only as examples of operators in each country. No logos are used.
+OneSlip is not linked to, or endorsed by, any of them.

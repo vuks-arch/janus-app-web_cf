@@ -1,0 +1,1736 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>OneSlip</title>
+<meta name="description" content="OneSlip practice build. Every bookmaker and prediction market in your country, one sign-in, one slip.">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0D1B2E">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="OneSlip">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon-48.png" sizes="48x48" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<script>
+/* set light or dark before the first paint */
+(function(){ var d = document.documentElement, t = 'auto', sys = false;
+  try{ t = (JSON.parse(localStorage.getItem('oneslip.v2') || '{}').theme) || 'auto'; }catch(e){}
+  try{ var q = /[?&]dark=([01])/.exec(location.search); sys = q ? q[1] === '1' : matchMedia('(prefers-color-scheme: dark)').matches; }catch(e){}
+  d.setAttribute('data-theme', t === 'auto' ? (sys ? 'dark' : 'light') : t); })();
+</script>
+<style>
+/* OneSlip base styles: tokens, shell, cards, buttons, sheets. Light theme by default; data-theme="dark" on <html> switches. */
+:root{
+  /* Layout: phone-first app shell. Top bar with the country switch, one scrolling column, fixed bottom tabs.
+     Sheets rise from the bottom for connect, compare and place. On wide screens an explainer sits beside the phone column. */
+  --bg:#E8ECF2; --surface:#FFFFFF; --surface-2:#F3F5F9; --ink:#0D1B2E; --muted:#51627A; --line:#D0D8E3;
+  --accent:#FFC21A; --accent-ink:#1B1500;
+  --bar:#0D1B2E; --on-bar:#F2F5FA;
+  --good:#0A7A4F; --good-bg:#DDF3E8; --warn:#9A4A06; --warn-bg:#FBEED6; --bad:#B4302A; --bad-bg:#FAE4E1;
+  --shadow:0 18px 50px rgba(13,27,46,.18);
+  --font-display:"Bricolage Grotesque","Trebuchet MS",system-ui,sans-serif;
+  --font-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --font-mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --r:14px; --r-s:10px;
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#070F1C; --surface:#101C2E; --surface-2:#172539; --ink:#EEF2F8; --muted:#9DAEC4; --line:#27374E;
+  --accent:#FFC21A; --accent-ink:#1B1500;
+  --bar:#0B1627; --on-bar:#EEF2F8;
+  --good:#4AD69D; --good-bg:#0F2F23; --warn:#F3B55A; --warn-bg:#33260D; --bad:#FF8377; --bad-bg:#3A1714;
+  --shadow:0 18px 50px rgba(0,0,0,.5);
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:16px;line-height:1.45;-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+p{margin:0}
+h1,h2,h3{margin:0;text-wrap:balance}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+.mono{font-family:var(--font-mono);letter-spacing:.06em}
+.grow{flex:1;min-width:0}
+.sub{color:var(--muted);font-size:14px}
+.fine{color:var(--muted);font-size:13px}
+.lab{display:block;color:var(--muted);font-size:13px;font-weight:600;margin-bottom:6px}
+.stack{display:flex;flex-direction:column;gap:10px}
+
+.page{height:100%;display:grid;grid-template-columns:1fr;justify-items:center}
+.about{display:none}
+.shell{position:relative;width:100%;max-width:520px;height:100%;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;background:var(--bg);overflow:hidden}
+
+.topbar{background:var(--bar);color:var(--on-bar);display:flex;align-items:center;gap:10px;padding:12px 16px}
+.brand{font-family:var(--font-display);font-weight:800;font-size:22px;letter-spacing:-.02em;display:flex;align-items:center;gap:9px}
+.brand i{width:22px;height:15px;background:var(--accent);border-radius:3px;position:relative;display:inline-block}
+.brand i::before,.brand i::after{content:"";position:absolute;top:50%;width:7px;height:7px;border-radius:50%;background:var(--bar);transform:translateY(-50%)}
+.brand i::before{left:-3.5px}.brand i::after{right:-3.5px}
+.mkt{margin-left:auto;display:flex;align-items:center;gap:8px;background:transparent;border:1px solid rgba(255,255,255,.3);color:inherit;border-radius:999px;padding:5px 12px 5px 5px;min-height:40px;font-weight:600;font-size:15px}
+.mkt svg{width:14px;height:14px}
+.cc{display:inline-grid;place-items:center;min-width:32px;height:28px;padding:0 6px;border-radius:999px;background:var(--accent);color:var(--accent-ink);font-weight:700;font-size:13px;letter-spacing:.03em;flex:none}
+.icon-btn{flex:none;width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,255,255,.3);background:transparent;color:inherit;font-weight:700;font-size:17px;display:grid;place-items:center;line-height:1}
+.icon-btn.dark{border-color:var(--line);font-size:22px;font-weight:500}
+.strip{background:var(--accent);color:var(--accent-ink);font-size:13px;font-weight:600;padding:5px 16px;text-align:center}
+
+.view{min-height:0;overflow-y:auto;padding:16px 16px 24px;display:flex;flex-direction:column;gap:12px}
+.view>*,.sheet-body>*{flex:none}
+.sec-head h1{font-family:var(--font-display);font-weight:800;font-size:25px;line-height:1.12;letter-spacing:-.02em}
+.sec-head .sub{margin-top:4px}
+.h{font-family:var(--font-display);font-weight:700;font-size:17px;margin-bottom:8px}
+
+.tabbar{display:grid;grid-template-columns:repeat(5,1fr);background:var(--surface);border-top:1px solid var(--line)}
+.tab{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:60px;border:0;background:transparent;color:var(--muted);font-size:12px;font-weight:600;padding:6px 2px}
+.tab svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tab[aria-current="page"]{color:var(--ink)}
+.tab[aria-current="page"]::before{content:"";position:absolute;top:0;left:22%;right:22%;height:3px;border-radius:0 0 3px 3px;background:var(--accent)}
+.badge{position:absolute;top:6px;left:calc(50% + 6px);min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--accent);color:var(--accent-ink);font-size:11.5px;font-weight:700;display:grid;place-items:center}
+.badge[hidden]{display:none}
+
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px}
+.card.flat{background:var(--surface-2);padding:12px}
+.card.empty{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.card.hint{display:flex;align-items:center;gap:12px;border-left:5px solid var(--accent)}
+.card.hint b{display:block}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--surface);font-weight:600;text-align:center;text-decoration:none}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.dark{background:var(--ink);border-color:var(--ink);color:var(--surface)}
+.btn.danger{color:var(--bad);border-color:var(--bad)}
+.btn.block{width:100%}
+.btn.small{min-height:38px;padding:0 13px;font-size:14.5px;flex:none}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.btn-row{display:flex;gap:8px;flex-wrap:wrap}
+.btn-row .btn{flex:1}
+.link{background:none;border:0;padding:8px 0 0;color:var(--ink);font-weight:600;font-size:14.5px;text-decoration:underline;text-underline-offset:3px;text-align:left}
+
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chips.wrap{flex-wrap:wrap;overflow:visible}
+.chips.five{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;overflow:visible}
+.chips.five .chip{padding:0 2px;font-variant-numeric:tabular-nums}
+.chip{flex:none;min-height:38px;padding:0 13px;border-radius:999px;border:1px solid var(--line);background:var(--surface);font-size:14.5px;font-weight:500;white-space:nowrap}
+.chips.wrap .chip{white-space:normal;text-align:left;padding:8px 13px;border-radius:14px}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+
+.fx-top{display:flex;justify-content:space-between;color:var(--muted);font-size:13px;font-weight:600}
+.fx h3{font-family:var(--font-display);font-size:18.5px;font-weight:700;margin:4px 0 10px}
+.fx h3 span{color:var(--muted);font-weight:500;font-size:15px}
+.odds3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.odd{display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:9px 10px;border:1px solid var(--line);border-radius:var(--r-s);background:var(--surface-2);min-height:70px;text-align:left;min-width:0}
+.odd span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.odd .k{font-size:13px;font-weight:600}
+.odd .v{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.15}
+.odd .w{font-size:12.5px;color:var(--muted)}
+.odd[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.odd[aria-pressed="true"] .w{color:var(--accent-ink)}
+
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;border-radius:999px;padding:2px 9px;border:1px solid var(--line);color:var(--muted);white-space:nowrap;vertical-align:middle}
+.pill.lv2{border-color:var(--ink);color:var(--ink)}
+.pill.lv3{background:var(--ink);border-color:var(--ink);color:var(--surface)}
+.sig{display:inline-flex;align-items:flex-end;gap:2px;height:11px}
+.sig i{width:3px;border-radius:1px;background:currentColor;opacity:.28}
+.sig i:nth-child(1){height:5px}.sig i:nth-child(2){height:8px}.sig i:nth-child(3){height:11px}
+.sig i.f{opacity:1}
+.on{color:var(--good);font-weight:600}
+.on::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--good);margin-right:5px;vertical-align:1px}
+.on.small{display:block;font-size:12px}
+
+.tile{flex:none;width:44px;height:44px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line);display:grid;place-items:center;font-family:var(--font-display);font-weight:800;font-size:15px}
+.book{display:flex;align-items:center;gap:10px;padding:12px}
+.book-main{flex:1;min-width:0;display:flex;align-items:center;gap:12px;background:none;border:0;padding:0;text-align:left}
+.bname{display:inline-block;margin-right:8px;font-size:16.5px}
+.book-main .sub{display:block;margin-top:3px}
+.row-top{display:flex;align-items:center;gap:12px}
+.row-top .sub{display:block;margin-top:4px}
+
+.inp,.sel{width:100%;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--surface);padding:0 12px;font-size:16px}
+.sel{width:auto;max-width:62%;min-height:40px;font-size:14.5px}
+#stake{font-size:22px;font-weight:700;margin-bottom:10px}
+.check{display:flex;gap:10px;align-items:flex-start;font-size:15px}
+.check input{width:22px;height:22px;flex:none;margin:1px 0 0;accent-color:var(--ink)}
+.err{color:var(--bad);font-weight:600;font-size:14.5px}
+
+.pick{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.pick:first-child{border-top:0;padding-top:0}.pick:last-child{padding-bottom:0}
+.pick>div:first-child{flex:1;min-width:0}
+.pick .sub{display:block}
+.pick-r{display:flex;align-items:center;gap:8px;font-weight:700;font-size:18px}
+.pick-r .sub{font-weight:500;font-size:12.5px}
+.x{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--surface);font-size:20px;line-height:1;display:grid;place-items:center}
+
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:0;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--surface)}
+.seg button{border:0;background:transparent;padding:9px 8px;font-weight:700;font-size:16px;display:flex;flex-direction:column;align-items:center;min-height:54px}
+.seg button span{font-weight:500;font-size:12.5px;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--surface)}
+.seg button[aria-pressed="true"] span{color:var(--surface);opacity:.8}
+
+.rows{display:flex;flex-direction:column}
+.row{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line);background:none;border-left:0;border-right:0;border-bottom:0;width:100%;text-align:left}
+.rows .row:first-child{border-top:0}
+.stack>.row{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--surface)}
+.rows-cap{font-size:13px;font-weight:600;color:var(--muted);padding:12px 0 2px;border-top:1px solid var(--line)}
+.row .sub{display:block}
+.row.dim b{color:var(--muted)}
+.big{font-size:19px;font-weight:700}
+.rad{flex:none;width:20px;height:20px;border-radius:50%;border:2px solid var(--muted);display:inline-block;position:relative}
+.rad.off{border-style:dashed;opacity:.5}
+[aria-checked="true"] .rad{border-color:var(--ink)}
+[aria-checked="true"] .rad::after{content:"";position:absolute;inset:3px;border-radius:50%;background:var(--ink)}
+.stack>[aria-checked="true"]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.stepper{display:inline-flex;align-items:center;gap:6px;flex:none}
+.stepper button{width:38px;height:38px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);font-size:20px;font-weight:600;line-height:1}
+.stepper output{min-width:58px;text-align:center;font-weight:700}
+
+.kv{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 0;font-size:15px}
+.kv>span:first-child,.kv>label{color:var(--muted)}
+.kv>b,.kv>span:last-child{text-align:right}
+.kv.tot{border-top:1px solid var(--line);margin-top:4px;padding-top:10px;font-size:17px}
+.kv.tot>span:first-child{color:var(--ink);font-weight:600}
+.sum .btn{margin-top:10px}
+.sum .fine{margin-top:8px}
+.capbar{height:6px;border-radius:3px;background:var(--surface-2);overflow:hidden;margin:10px 0 6px;border:1px solid var(--line)}
+.capbar i{display:block;height:100%;background:var(--ink)}
+.note{border-radius:10px;padding:9px 11px;font-size:14.5px;background:var(--surface-2);border:1px solid var(--line);margin:8px 0}
+.note.warn{background:var(--warn-bg);color:var(--warn);border-color:transparent;font-weight:600}
+.ok{color:var(--good);font-weight:600}
+.ok.big{font-family:var(--font-display);font-size:21px}
+
+.backdrop{position:absolute;inset:0;background:rgba(5,10,20,.58);display:none;z-index:20}
+.backdrop.open{display:block}
+.sheet{position:absolute;left:0;right:0;bottom:0;max-height:90%;background:var(--surface);border-radius:20px 20px 0 0;z-index:21;display:none;flex-direction:column;box-shadow:0 -10px 40px rgba(0,0,0,.28)}
+.sheet.open{display:flex;animation:rise .2s ease-out}
+@keyframes rise{from{transform:translateY(18px)}to{transform:none}}
+.sheet-head{display:flex;align-items:center;gap:10px;padding:14px 16px 12px;border-bottom:1px solid var(--line)}
+.sheet-head h2{font-family:var(--font-display);font-size:20px;font-weight:700;flex:1}
+.sheet-body{overflow-y:auto;padding:14px 16px 22px;display:flex;flex-direction:column;gap:12px}
+.progress{display:flex;gap:6px}
+.progress i{flex:1;height:4px;border-radius:2px;background:var(--line)}
+.progress i.f{background:var(--ink)}
+
+.frame{border:2px solid var(--ink);border-radius:12px;overflow:hidden;background:var(--surface-2)}
+.frame-bar{display:flex;align-items:center;gap:8px;background:var(--ink);color:var(--surface);font-size:13px;font-weight:600;padding:7px 10px}
+.frame-bar .dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--accent)}
+.frame-body{padding:12px;display:flex;flex-direction:column;gap:8px}
+.skel{height:40px;border-radius:10px;border:1px dashed var(--muted);opacity:.55}
+.skel.short{width:60%}
+.part{border:1px solid var(--line);border-radius:var(--r);padding:12px;display:flex;flex-direction:column;gap:8px}
+.part-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-weight:600}
+.working::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--accent);margin-right:7px;animation:pulse 1s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.25}}
+.code{display:flex;flex-direction:column;align-items:center;border:1px dashed var(--muted);border-radius:12px;padding:10px}
+.code b{font-size:26px}
+.code .lab{margin-bottom:2px}
+
+.cmp{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.cmp th{font-size:12.5px;color:var(--muted);font-weight:600;text-align:right;padding:6px 4px;vertical-align:bottom}
+.cmp th:first-child,.cmp td:first-child{text-align:left}
+.cmp th em{display:block;font-style:normal;color:var(--good);font-size:11.5px}
+.cmp td{padding:3px 2px;border-top:1px solid var(--line)}
+.cmp .bn{font-weight:600;font-size:14.5px}
+.cmp .cell{width:100%;min-height:40px;border:1px solid transparent;border-radius:8px;background:transparent;font-weight:600;text-align:right;padding:0 8px;font-size:16px}
+.cmp .cell.best{background:var(--good-bg);color:var(--good);font-weight:700}
+
+.chat{display:flex;flex-direction:column;gap:10px}
+.msg{max-width:90%;padding:10px 12px;border-radius:14px;font-size:15.5px;display:flex;flex-direction:column;gap:8px}
+.msg.me{align-self:flex-end;background:var(--ink);color:var(--surface);border-bottom-right-radius:4px}
+.msg.ag{align-self:flex-start;background:var(--surface);border:1px solid var(--line);border-bottom-left-radius:4px}
+.mrows{border-top:1px solid var(--line)}
+.mrows .kv{border-bottom:1px solid var(--line);font-size:14.5px}
+.composer{position:sticky;bottom:-24px;display:flex;gap:8px;background:var(--bg);padding:8px 0 24px;margin-top:auto}
+.composer .inp{flex:1}
+
+.toast{position:absolute;left:12px;right:12px;top:8px;z-index:30;background:var(--surface);color:var(--ink);border:2px solid var(--accent);padding:10px 14px;border-radius:12px;font-size:14.5px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.3);display:none;pointer-events:none}
+.toast.show{display:block}
+
+.about-in{display:flex;flex-direction:column;gap:11px;font-size:15.5px}
+.about-in .eyebrow{font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.about-in .display{font-family:var(--font-display);font-weight:800;font-size:40px;line-height:1.02;letter-spacing:-.03em}
+.about-in h3{font-family:var(--font-display);font-size:17px;font-weight:700;margin-top:6px}
+.about-in ol,.about-in ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px}
+.about-in .lv{display:flex;flex-direction:column;gap:8px}
+.about-in .lv div{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.about-in a{color:var(--ink);font-weight:600}
+.sheet .about-in .display{font-size:32px}
+.sheet .about-in .eyebrow{display:none}
+
+@media (min-width:980px){
+  .page{grid-template-columns:minmax(320px,430px) 480px;gap:48px;justify-content:center;align-items:center;padding:24px 32px}
+  .about{display:block;max-height:100%;overflow:auto}
+  .shell{height:min(100%,880px);border:1px solid var(--line);border-radius:26px;box-shadow:var(--shadow)}
+  .about-btn{display:none}
+}
+@media (prefers-reduced-motion: reduce){
+  .sheet.open{animation:none}
+  .working::before{animation:none}
+}
+
+/* ---- OneSlip 2 additions: bundled fonts, safe areas, feed, prediction markets, wallet ---- */
+@font-face{font-family:"Bricolage Grotesque";src:url("fonts/bricolage.woff2") format("woff2");font-weight:500 800;font-style:normal;font-display:swap}
+@font-face{font-family:"OneSlip Text";src:url("fonts/plex.woff2") format("woff2");font-weight:400 700;font-style:normal;font-display:swap}
+:root{--font-body:"OneSlip Text",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+html{-webkit-text-size-adjust:100%}
+body{overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none !important}
+.topbar{padding-top:calc(12px + env(safe-area-inset-top))}
+.tabbar{padding-bottom:env(safe-area-inset-bottom)}
+.sheet{padding-bottom:env(safe-area-inset-bottom)}
+.mkt .nm{max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:389px){.mkt .nm{display:none}.mkt{padding-right:8px}}
+.icon-btn.me{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-family:var(--font-display);font-weight:800}
+.strip.warn{background:var(--bad);color:#fff}
+.strip.off{background:var(--ink);color:var(--surface)}
+
+.seg{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:1fr}
+.seg.slim button{min-height:44px;font-size:15px;flex-direction:row;gap:6px}
+.card.hint .grow{display:flex;flex-direction:column}
+.card.hint{justify-content:space-between}
+
+.edge{font-weight:700;font-variant-numeric:tabular-nums;border-radius:999px;padding:2px 9px;font-size:13px;white-space:nowrap}
+.edge.up{background:var(--good-bg);color:var(--good)}
+.edge.down{background:var(--surface-2);color:var(--muted)}
+.val h3,.pm h3{font-family:var(--font-display);font-size:18.5px;font-weight:700;margin:6px 0 2px;line-height:1.2}
+.val-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+.val-row>div{background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r-s);padding:8px 10px;min-width:0}
+.val-row .lab{margin-bottom:0}
+.val-row .big{display:block;white-space:nowrap}
+.val-row .sub{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.val .rows{margin:8px 0 2px}
+.val .fine{margin:6px 0 10px}
+
+.pm{display:block;width:100%;text-align:left;cursor:pointer}
+.pm-row{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-top:8px}
+.pm-price b{font-size:28px;font-weight:700;line-height:1;display:block}
+.pm-price .sub{display:block;margin-top:3px}
+.spark{flex:none;width:110px;height:36px;overflow:visible}
+.spark polyline{fill:none;stroke:var(--ink);stroke-width:2;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.spark.big{width:100%;height:72px}
+.vps{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.vp{font-size:13px;font-weight:600;border:1px solid var(--line);border-radius:999px;padding:2px 9px;white-space:nowrap}
+.vp.off{color:var(--muted);border-style:dashed}
+.chg{font-weight:600;font-size:13px;white-space:nowrap}
+.chg.up{color:var(--good)}.chg.down{color:var(--bad)}
+
+.yn{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.yn button{min-height:60px;border-radius:12px;border:2px solid var(--line);background:var(--surface);font-weight:700;font-size:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}
+.yn button span{font-size:13px;font-weight:500;color:var(--muted)}
+.yn .y[aria-pressed="true"],.yn .y.go{border-color:var(--good);background:var(--good-bg);color:var(--good)}
+.yn .n[aria-pressed="true"],.yn .n.go{border-color:var(--bad);background:var(--bad-bg);color:var(--bad)}
+.yn button[aria-pressed="true"] span,.yn .go span{color:inherit}
+.money-in{position:relative;margin-bottom:10px}
+.money-in .inp{padding-left:30px;font-size:22px;font-weight:700}
+.money-in::before{content:"$";position:absolute;left:13px;top:50%;transform:translateY(-50%);font-size:20px;font-weight:700;color:var(--muted)}
+.qhead{font-family:var(--font-display);font-size:19px;font-weight:700;line-height:1.2}
+
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:12px;min-width:0}
+.stat .lab{margin-bottom:2px}
+.stat b{display:block;font-size:19px;font-weight:700;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;line-height:1.2}
+.pl.up{color:var(--good)}.pl.down{color:var(--bad)}
+.pos{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.pos:first-child{border-top:0;padding-top:0}.pos:last-child{padding-bottom:0}
+.pos .sub{display:block}
+.pos-r{text-align:right;flex:none;font-variant-numeric:tabular-nums}
+.pos-r b{display:block}
+.side{display:inline-block;font-size:12px;font-weight:700;border-radius:6px;padding:1px 7px;vertical-align:1px;margin-right:4px}
+.side.yes,.side.won{background:var(--good-bg);color:var(--good)}
+.side.no,.side.lost{background:var(--bad-bg);color:var(--bad)}
+.side.open{background:var(--surface-2);color:var(--muted);border:1px solid var(--line)}
+.depth{display:flex;flex-direction:column;gap:4px;font-variant-numeric:tabular-nums;font-size:14.5px}
+.depth div{display:flex;justify-content:space-between;position:relative;padding:4px 9px;border-radius:6px;overflow:hidden;background:var(--surface-2)}
+.depth i{position:absolute;top:0;bottom:0;left:0;background:var(--good-bg)}
+.depth span{position:relative}
+.lvlist{display:flex;flex-direction:column;gap:10px;font-size:14.5px}
+.lvlist div{display:flex;gap:6px 10px;align-items:baseline;flex-wrap:wrap}
+.logrow{display:flex;gap:10px;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line);font-size:14.5px}
+.logrow:first-child{border-top:0;padding-top:0}
+.logrow span:last-child{flex:none;color:var(--muted);font-size:13px}
+.msg .btn-row{margin-top:2px}
+.chips.sug{padding-top:4px}
+.cmp .vrow td{padding:8px 2px}
+.cmp .vrow .sub{display:block}
+details.card summary{font-weight:700;cursor:pointer;font-family:var(--font-display);font-size:17px}
+details.card[open] summary{margin-bottom:10px}
+@media (min-width:980px){.shell{height:min(100%,900px)}}
+@media (prefers-reduced-motion: reduce){*{scroll-behavior:auto !important}}
+/* older Android WebViews do not know the "inset" shorthand */
+.backdrop{top:0;right:0;bottom:0;left:0}
+[aria-checked="true"] .rad::after{top:3px;right:3px;bottom:3px;left:3px}
+/* 2.0.1: no zoom-on-focus on iPhone, readable links, wrapped button rows */
+.sel{font-size:16px}
+.sheet-body a,.view a{color:inherit;font-weight:600}
+.btn-row .btn{min-width:120px}
+/* review fix: the paused strip keeps strong contrast in the dark theme too */
+.strip.warn{background:#B4302A;color:#fff}
+.pick-r .sub{display:block}
+
+</style>
+</head>
+<body>
+<div class="page">
+  <aside class="about" aria-label="About this build"><div class="about-in" id="aboutPanel"></div></aside>
+  <div class="shell" id="shell">
+    <header class="topbar">
+      <div class="brand"><i aria-hidden="true"></i>OneSlip</div>
+      <button class="mkt" data-act="sheet" data-name="market" aria-label="Change country"><span class="cc" id="cc">CM</span><span class="nm" id="ccName">Cameroon</span>
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></button>
+      <button class="icon-btn" id="acctBtn" data-act="go" data-tab="account" aria-label="Account">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></button>
+    </header>
+    <div class="strip" id="strip" role="note">Practice mode. Sample prices. No real money.</div>
+    <main class="view" id="view" tabindex="-1"></main>
+    <nav class="tabbar" aria-label="Main">
+      <button class="tab" data-act="go" data-tab="feed"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3L5 14h6l-1 7 8-11h-6l1-7z"/></svg>Feed</button>
+      <button class="tab" data-act="go" data-tab="markets"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Markets</button>
+      <button class="tab" data-act="go" data-tab="slip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7a2 2 0 012-2h12a2 2 0 012 2v3a2 2 0 000 4v3a2 2 0 01-2 2H6a2 2 0 01-2-2v-3a2 2 0 000-4V7z"/><path d="M14 5v14" stroke-dasharray="2 3"/></svg>Slip<span class="badge" id="slipBadge" hidden>0</span></button>
+      <button class="tab" data-act="go" data-tab="wallet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 012-2h12v4M3 7v10a2 2 0 002 2h14a2 2 0 002-2V11a2 2 0 00-2-2H5a2 2 0 01-2-2z"/><circle cx="16.5" cy="14" r="1"/></svg>Wallet</button>
+      <button class="tab" data-act="go" data-tab="agent"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4V5z"/><path d="M8.5 10.5h.01M12 10.5h.01M15.5 10.5h.01"/></svg>Agent</button>
+    </nav>
+    <div class="backdrop" id="backdrop" data-act="closeSheet"></div>
+    <section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle"></section>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </div>
+</div>
+<noscript><p style="padding:24px">OneSlip needs JavaScript to run.</p></noscript>
+<script>
+'use strict';
+/* OneSlip 2: sample data for the practice build.
+   Bookmaker lists, fixtures, markets and prices are examples. Nothing here is a live feed. */
+const VERSION = '2.0.1';
+
+const LEVELS = {
+  1: {name:'Code handoff', line:'No sign-in. Your slip travels as a booking code.', what:'OneSlip turns your slip into a booking code and opens the bookmaker with the slip loaded. You confirm the bet in their app. Nothing is stored.'},
+  2: {name:'Sign in once', line:'You sign in on their page. The session stays on your phone.', what:"You sign in one time on the bookmaker's own page, opened inside OneSlip. The session stays on this phone. After that you confirm each bet on their screen without leaving OneSlip."},
+  3: {name:'Full connect', line:'You approve once. Bets go in directly.', what:'You approve OneSlip one time on the operator side. Bets go in directly, and your balance and tickets show here. You can remove the link whenever you like.'}
+};
+
+const RAW = {
+  CM:{age:21,name:'Cameroon',cur:'XAF',dec:0,unit:500,step:100,min:100,tz:['Africa/Douala'],pay:['MTN MoMo','Orange Money'],
+    books:[['betfrenzy','BetFrenzy',3],['premierbet','Premier Bet',2],['betclic','Betclic',2],['1xbet','1xBet',1],['melbet','Melbet',1],['betpawa','BetPawa',2],['betwinner','BetWinner',1],['22bet','22Bet',1],['betmomo','Betmomo',1],['pmuc','PMUC',1],['roisbet','Roisbet',1]]},
+  NG:{age:18,name:'Nigeria',cur:'NGN',dec:0,unit:500,step:100,min:100,tz:['Africa/Lagos'],pay:['OPay','PalmPay','Bank transfer'],
+    books:[['bet9ja','Bet9ja',2],['sportybet','SportyBet',2],['betking','BetKing',2],['1xbet','1xBet',1],['betway','Betway',1],['msport','MSport',1],['betpawa','BetPawa',2],['22bet','22Bet',1],['nairabet','NairaBet',1],['livescorebet','LiveScore Bet',1],['paripesa','Paripesa',1]]},
+  KE:{name:'Kenya',cur:'KES',dec:0,unit:100,step:10,min:20,tz:['Africa/Nairobi'],pay:['M-Pesa','Airtel Money'],
+    books:[['betika','Betika',2],['sportpesa','SportPesa',2],['odibets','OdiBets',2],['mozzart','Mozzart Bet',1],['betpawa','BetPawa',2],['1xbet','1xBet',1],['22bet','22Bet',1]]},
+  GH:{age:18,name:'Ghana',cur:'GHS',dec:2,unit:10,step:1,min:1,tz:['Africa/Accra'],pay:['MTN MoMo','Telecel Cash'],
+    books:[['betway','Betway',2],['sportybet','SportyBet',2],['1xbet','1xBet',1],['msport','MSport',1],['betpawa','BetPawa',2],['22bet','22Bet',1]]},
+  ZA:{age:18,name:'South Africa',cur:'ZAR',dec:2,unit:20,step:1,min:5,tz:['Africa/Johannesburg'],pay:['Bank transfer','Cards','Vouchers'],
+    books:[['betway','Betway',2],['hollywoodbets','Hollywoodbets',2],['yesplay','YesPlay',1],['supabets','Supabets',1],['easybet','EasyBet',1],['sunbet','SunBet',1],['sportingbet','Sportingbet',1],['wsb','World Sports Betting',1],['sportybet','SportyBet',1]]},
+  TZ:{age:18,name:'Tanzania',cur:'TZS',dec:0,unit:1000,step:100,min:500,tz:['Africa/Dar_es_Salaam'],pay:['M-Pesa','Airtel Money'],
+    books:[['betpawa','BetPawa',2],['betway','Betway',2],['betika','Betika',2],['1xbet','1xBet',1],['22bet','22Bet',1]]},
+  UG:{age:25,name:'Uganda',cur:'UGX',dec:0,unit:2000,step:500,min:1000,tz:['Africa/Kampala'],pay:['MTN MoMo','Airtel Money'],
+    books:[['betpawa','BetPawa',2],['betika','Betika',2],['1xbet','1xBet',1],['ababet','Ababet',1]]},
+  ZM:{name:'Zambia',cur:'ZMW',dec:2,unit:10,step:1,min:2,tz:['Africa/Lusaka'],pay:['MTN MoMo','Airtel Money'],
+    books:[['betway','Betway',2],['1xbet','1xBet',1],['22bet','22Bet',1],['bandabets','BandaBets',1]]},
+  CI:{name:"Côte d'Ivoire",cur:'XOF',dec:0,unit:500,step:100,min:100,tz:['Africa/Abidjan'],pay:['Orange Money','MTN MoMo','Wave'],
+    books:[['betclic','Betclic',2],['betpawa','BetPawa',2],['1xbet','1xBet',1],['betmomo','Betmomo',1],['melbet','Melbet',1]]}
+};
+const ORDER = ['CM','NG','KE','GH','ZA','TZ','UG','ZM','CI'];
+const MARKETS = {};
+ORDER.forEach(k => { const m = RAW[k]; MARKETS[k] = Object.assign({}, m, {code:k, books:m.books.map(b => ({id:b[0], name:b[1], level:b[2]}))}); });
+
+/* pm:true marks matches that the prediction markets also list as Yes or No contracts */
+const FIXTURES = [
+  {id:'cmr-nga',group:'Africa',league:'Africa nations',when:'Sat 17:00',home:'Cameroon',away:'Nigeria',p:[.38,.30,.32],over:.44,btts:.48,ah:['cameroon','cameroun','indomitable lions'],aa:['nigeria','super eagles']},
+  {id:'sen-gha',group:'Africa',league:'Africa nations',when:'Sat 20:00',home:'Senegal',away:'Ghana',p:[.46,.29,.25],over:.42,btts:.45,ah:['senegal'],aa:['ghana','black stars']},
+  {id:'civ-rsa',group:'Africa',league:'Africa nations',when:'Sun 14:00',home:"Côte d'Ivoire",away:'South Africa',p:[.44,.30,.26],over:.41,btts:.44,ah:["cote d'ivoire",'cote divoire','ivory coast'],aa:['south africa','bafana']},
+  {id:'mar-egy',group:'Africa',league:'Africa nations',when:'Sun 20:00',home:'Morocco',away:'Egypt',p:[.45,.31,.24],over:.39,btts:.42,ah:['morocco','maroc'],aa:['egypt']},
+  {id:'ars-che',group:'Premier League',league:'Premier League',when:'Sat 13:30',home:'Arsenal',away:'Chelsea',p:[.52,.25,.23],over:.56,btts:.55,pm:true,ah:['arsenal','gunners'],aa:['chelsea']},
+  {id:'liv-mci',group:'Premier League',league:'Premier League',when:'Sun 17:30',home:'Liverpool',away:'Manchester City',p:[.40,.26,.34],over:.62,btts:.62,pm:true,ah:['liverpool'],aa:['manchester city','man city']},
+  {id:'rma-bar',group:'La Liga',league:'La Liga',when:'Sun 21:00',home:'Real Madrid',away:'Barcelona',p:[.42,.24,.34],over:.66,btts:.64,pm:true,ah:['real madrid','madrid'],aa:['barcelona','barca']},
+  {id:'bay-psg',group:'Champions League',league:'Champions League',when:'Wed 21:00',home:'Bayern Munich',away:'Paris Saint-Germain',p:[.45,.24,.31],over:.68,btts:.63,pm:true,ah:['bayern munich','bayern'],aa:['paris saint-germain','paris','psg']}
+];
+const FX = {}; FIXTURES.forEach(f => { FX[f.id] = f; });
+const GROUPS = ['All','Africa','Premier League','La Liga','Champions League'];
+const MKTS = {'1x2':{name:'Match result',sels:['1','X','2']}, 'ou25':{name:'Over or under 2.5 goals',sels:['O','U']}, 'btts':{name:'Both teams score',sels:['Y','N']}};
+
+/* ---------- prediction markets ---------- */
+/* closed: countries the venue's own rules shut out (Kalshi member agreement, 1 Oct 2026). Polymarket's block list names none of these nine. */
+const VENUES = {
+  kalshi:{id:'kalshi', name:'Kalshi', closed:['CM','KE','CI'],
+    line:'US-regulated exchange. Whole contracts, priced in dollars.',
+    how:'You make an API key inside your Kalshi account, one time. The key stays on this phone and signs every order.',
+    fee:'0.07 x price x (1 - price) for each contract, rounded up to the next cent.'},
+  poly:{id:'poly', name:'Polymarket', closed:[],
+    line:'The largest prediction market. Shares priced in digital dollars (USDC).',
+    how:'You approve OneSlip as a trading app for your wallet, one time. Orders are then signed on this phone.',
+    fee:'Rate x price x (1 - price) for each share. Here the rate is 0.05 for most topics and 0.07 for crypto. Waiting orders pay nothing.'}
+};
+const VLIST = ['kalshi','poly'];
+/* Polymarket taker rate by topic (public fee table, Nov 2026). Kalshi uses 0.07 on every topic. */
+const PFEE = {Matches:0.05, Football:0.05, Economy:0.05, Crypto:0.07, Science:0.05, Culture:0.05};
+const PCATS = ['All','Matches','Football','Economy','Crypto','Science','Culture'];
+
+const PM = [
+  {id:'epl-ars', cat:'Football', q:'Will Arsenal win the Premier League this season?', short:'Arsenal win the league', closes:'End of season', p:.34, vol:4.2, on:['kalshi','poly'], kw:['arsenal league','premier league winner','win the league']},
+  {id:'ucl-rma', cat:'Football', q:'Will Real Madrid win the Champions League this season?', short:'Real Madrid win the Champions League', closes:'After the final', p:.16, vol:2.6, on:['kalshi','poly'], kw:['madrid champions league','champions league winner']},
+  {id:'afcon-nga', cat:'Football', q:'Will Nigeria win the next Africa Cup of Nations?', short:'Nigeria win the Cup of Nations', closes:'After the final', p:.12, vol:0.7, on:['poly'], kw:['nigeria afcon','nigeria cup of nations','afcon winner']},
+  {id:'afcon-cmr', cat:'Football', q:'Will Cameroon reach the semi-finals of the next Africa Cup of Nations?', short:'Cameroon reach the semi-finals', closes:'After the quarter-finals', p:.27, vol:0.5, on:['poly'], kw:['cameroon semi','cameroon afcon','cameroon cup of nations']},
+  {id:'fed-cut', cat:'Economy', q:'Will the US central bank cut interest rates at its next meeting?', short:'US rate cut at the next meeting', closes:'Next Fed meeting', p:.58, vol:6.8, on:['kalshi','poly'], kw:['fed','rate cut','interest rate','central bank']},
+  {id:'us-cpi', cat:'Economy', q:'Will US inflation come in above 3% in the next report?', short:'US inflation above 3%', closes:'Next inflation report', p:.41, vol:3.1, on:['kalshi','poly'], kw:['inflation','cpi']},
+  {id:'oil-80', cat:'Economy', q:'Will Brent oil close above $80 on 31 March 2027?', short:'Brent oil above $80', closes:'31 Mar 2027', p:.29, vol:1.2, on:['kalshi'], kw:['oil','brent']},
+  {id:'btc-100', cat:'Crypto', q:'Will Bitcoin be above $100,000 on 31 March 2027?', short:'Bitcoin above $100,000', closes:'31 Mar 2027', p:.47, vol:9.4, on:['kalshi','poly'], off:{kalshi:-.034, poly:.03}, kw:['bitcoin','btc']},
+  {id:'eth-4k', cat:'Crypto', q:'Will Ether be above $4,000 on 31 March 2027?', short:'Ether above $4,000', closes:'31 Mar 2027', p:.33, vol:3.9, on:['kalshi','poly'], kw:['ether','ethereum','eth']},
+  {id:'hot-2027', cat:'Science', q:'Will 2027 be the hottest year on record?', short:'2027 the hottest year on record', closes:'Jan 2028', p:.38, vol:0.9, on:['kalshi','poly'], off:{kalshi:.03, poly:-.028}, kw:['hottest','climate','temperature','warmest']},
+  {id:'moon-28', cat:'Science', q:'Will people land on the Moon before 2029?', short:'Moon landing before 2029', closes:'31 Dec 2028', p:.22, vol:1.4, on:['kalshi','poly'], kw:['moon','lunar']},
+  {id:'film-2bn', cat:'Culture', q:'Will any film pass $2 billion at the box office in 2027?', short:'A $2 billion film in 2027', closes:'31 Dec 2027', p:.31, vol:0.6, on:['kalshi','poly'], kw:['film','movie','box office']},
+  {id:'fold-phone', cat:'Culture', q:'Will a folding iPhone go on sale before 2028?', short:'Folding iPhone before 2028', closes:'31 Dec 2027', p:.64, vol:1.1, on:['poly'], kw:['iphone','folding','foldable']}
+];
+/* one Yes or No contract for each side of the matches that markets list */
+FIXTURES.filter(f => f.pm).forEach((f, i) => {
+  [['1', f.home, f.away, f.p[0], f.ah], ['2', f.away, f.home, f.p[2], f.aa]].forEach(r => {
+    PM.unshift({id:'m-' + f.id + '-' + r[0], cat:'Matches', q:'Will ' + r[1] + ' beat ' + r[2] + '?', short:r[1] + ' beat ' + r[2], closes:f.when, p:r[3], vol:1.6 + i * 0.5,
+      on:i % 2 ? ['poly'] : ['kalshi','poly'], fx:f.id, sel:r[0], kw:r[4].map(a => a + ' beat').concat(r[4].map(a => a + ' win market'))});
+  });
+});
+const PMX = {}; PM.forEach(m => { PMX[m.id] = m; });
+
+function selLabel(f, mkt, sel){
+  if(mkt === '1x2') return sel === '1' ? f.home + ' to win' : sel === '2' ? f.away + ' to win' : 'Draw';
+  if(mkt === 'ou25') return sel === 'O' ? 'Over 2.5 goals' : 'Under 2.5 goals';
+  return sel === 'Y' ? 'Both teams score' : 'Not both teams score';
+}
+function selShort(f, mkt, sel){
+  if(mkt === '1x2') return sel === '1' ? f.home : sel === '2' ? f.away : 'Draw';
+  if(mkt === 'ou25') return sel === 'O' ? 'Over 2.5' : 'Under 2.5';
+  return sel === 'Y' ? 'Yes' : 'No';
+}
+
+/* ---------- small helpers ---------- */
+function esc(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function hash(str){ let h = 2166136261 >>> 0; for(let i = 0; i < str.length; i++){ h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+function rnd(seed){ let t = (hash(seed) + 0x6D2B79F5) >>> 0; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
+function r2(n){ return Math.round(n * 100) / 100; }
+function r5(n){ return Math.round(n * 1e5) / 1e5; }
+function clamp(x, a, b){ return Math.max(a, Math.min(b, x)); }
+function uid(n){ const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; for(let i = 0; i < n; i++) s += a[Math.floor(Math.random() * a.length)]; return s; }
+/* tests can pin the clock by setting __NOW on the global object */
+const G = typeof window !== 'undefined' ? window : global;
+function now(){ return typeof G.__NOW === 'number' ? G.__NOW : Date.now(); }
+
+/* ---------- bookmaker odds (sample): a fair chance, a margin per bookmaker, a small tilt per price ---------- */
+const OC = new Map();
+function trueP(f, mkt, sel){ return mkt === '1x2' ? f.p['1X2'.indexOf(sel)] : mkt === 'ou25' ? (sel === 'O' ? f.over : 1 - f.over) : (sel === 'Y' ? f.btts : 1 - f.btts); }
+function odds(mk, bookId, fxId, mkt, sel){
+  const k = mk + '|' + bookId + '|' + fxId + '|' + mkt + '|' + sel;
+  let v = OC.get(k); if(v) return v;
+  const p = trueP(FX[fxId], mkt, sel);
+  const margin = 0.04 + rnd('m|' + bookId) * 0.05;
+  /* about one price in fifty is "slow": the bookmaker has not moved it yet. Those are the value picks. */
+  const tilt = (rnd('t|' + k) - 0.5) * 0.08 - (rnd('o|' + k) < 0.02 ? 0.06 : 0);
+  v = Math.max(1.01, r2(1 / (p * (1 + margin) * (1 + tilt))));
+  OC.set(k, v); return v;
+}
+function bestFor(mk, fxId, mkt, sel){
+  let best = null;
+  MARKETS[mk].books.forEach(b => { const o = odds(mk, b.id, fxId, mkt, sel); if(!best || o > best.o) best = {o:o, book:b}; });
+  return best;
+}
+/* market average: strip each bookmaker's margin, then average the chances */
+const CC = new Map();
+function consensus(mk, fxId, mkt){
+  const k = mk + '|' + fxId + '|' + mkt; let acc = CC.get(k); if(acc) return acc;
+  const sels = MKTS[mkt].sels, books = MARKETS[mk].books; acc = {};
+  sels.forEach(s => { acc[s] = 0; });
+  books.forEach(b => {
+    const inv = sels.map(s => 1 / odds(mk, b.id, fxId, mkt, s)), sum = inv.reduce((a, x) => a + x, 0);
+    sels.forEach((s, i) => { acc[s] += inv[i] / sum / books.length; });
+  });
+  CC.set(k, acc); return acc;
+}
+/* split a stake across bookmakers, best price first. books: [{id, o, room}] */
+function splitStake(stake, books, capShare, m){
+  const cap = capShare >= 1 ? stake : Math.max(m.min, Math.ceil(stake * capShare / m.step) * m.step);
+  let left = stake; const parts = [];
+  books.slice().sort((a, b) => b.o - a.o).forEach(b => {
+    if(left <= 0) return;
+    const st = Math.floor(Math.min(left, cap, b.room) / m.step + 1e-9) * m.step;
+    if(st < m.min) return;
+    parts.push({id:b.id, o:b.o, st:st}); left = r2(left - st);
+  });
+  return {parts:parts, left:left};
+}
+
+/* ---------- prediction market prices (sample): a slow drift around a base chance, a little different on each venue ---------- */
+const PH = new Map();
+function ph(seed){ let v = PH.get(seed); if(v == null){ v = rnd(seed); PH.set(seed, v); } return v; }
+const TAU = 6.283185307;
+function wave(id, t){
+  const h = t / 36e5;
+  return 0.035 * Math.sin(TAU * (h / 31 + ph('a|' + id))) + 0.018 * Math.sin(TAU * (h / 7.3 + ph('b|' + id))) + 0.008 * Math.sin(TAU * (h / 1.1 + ph('c|' + id)));
+}
+function pmMid(m, v, t){
+  const off = (m.off && m.off[v] != null) ? m.off[v] : (ph('vo|' + m.id + '|' + v) - 0.5) * 0.024;
+  const own = 0.005 * Math.sin(TAU * ((t / 36e5) / 2.3 + ph('vw|' + m.id + '|' + v)));
+  const k = Math.min(1, 4 * m.p * (1 - m.p) + 0.2);
+  return clamp(m.p + (wave(m.id, t) + own) * k + off, 0.03, 0.97);
+}
+function pmSpread(m, v){ return (v === 'kalshi' && m.vol < 2) ? 2 : 1; }
+/* top of book in whole cents: yes bid, yes ask, no bid, no ask */
+function pmQuote(m, v, t){
+  const sp = pmSpread(m, v), mid = pmMid(m, v, t) * 100;
+  const yb = clamp(Math.floor(mid - (sp - 1) / 2), 1, 99 - sp), ya = yb + sp;
+  return {yb:yb, ya:ya, nb:100 - ya, na:100 - yb};
+}
+/* six price levels with sizes. sell=false: offers you can buy from. sell=true: bids you can sell to. */
+function pmLadder(m, v, side, t, sell){
+  const q = pmQuote(m, v, t), top = sell ? (side === 'yes' ? q.yb : q.nb) : (side === 'yes' ? q.ya : q.na);
+  const bucket = Math.floor(t / 3e5), vf = clamp(Math.sqrt(m.vol / 2), 0.5, 2.2), out = [];
+  for(let k = 0; k < 6; k++){
+    const c = sell ? top - k : top + k; if(c < 1 || c > 99) break;
+    out.push({c:c, n:Math.round((50 + 170 * rnd('d|' + m.id + '|' + v + '|' + side + '|' + (sell ? 's' : 'b') + '|' + k + '|' + bucket)) * vf * (1 + 0.45 * k))});
+  }
+  return out;
+}
+function pmChance(m, t){ return m.on.reduce((a, v) => a + pmMid(m, v, t), 0) / m.on.length; }
+function pmSeries(m, t, hours, pts){ const out = []; for(let i = pts - 1; i >= 0; i--) out.push(pmChance(m, t - i * hours * 36e5 / (pts - 1))); return out; }
+
+/* ---------- venue fees (public formulas) ---------- */
+function feeRate(v, cat){ return v === 'kalshi' ? 0.07 : (PFEE[cat] || 0.05); }
+function unitFee(v, c, cat){ return feeRate(v, cat) * (c / 100) * (1 - c / 100); }
+function venueFee(v, n, c, cat){
+  if(v === 'kalshi') return Math.ceil(7 * n * c * (100 - c) / 10000) / 100;          /* rounded up to the next cent */
+  return r5(feeRate(v, cat) * n * (c / 100) * (1 - c / 100));                       /* five decimals */
+}
+
+/* ---------- smart routing: buy the cheapest shares first, across every venue you can use ---------- */
+function routeBuy(m, side, budget, venues, t, bal, opt){
+  const levels = [];
+  venues.forEach(v => pmLadder(m, v, side, t, false).forEach(L => { levels.push({v:v, c:L.c, n:L.n, u:L.c / 100 + unitFee(v, L.c, m.cat)}); }));
+  levels.sort((a, b) => a.u - b.u || a.c - b.c || (a.v < b.v ? -1 : 1));
+  const fills = {}, room = {}; venues.forEach(v => { room[v] = bal && bal[v] != null ? bal[v] : Infinity; });
+  let left = budget, got = 0;
+  levels.forEach(L => {
+    if(opt && opt.maxC != null && L.c > opt.maxC) return;
+    const cash = Math.min(left, room[L.v]);
+    let n = Math.min(L.n, Math.floor(cash / L.u + 1e-9), opt && opt.maxN != null ? opt.maxN - got : Infinity);
+    while(n > 0 && n * L.c / 100 + venueFee(L.v, n, L.c, m.cat) > cash + 1e-9) n--;
+    if(n <= 0) return;
+    const cost = n * L.c / 100, fee = venueFee(L.v, n, L.c, m.cat);
+    const f = fills[L.v] || (fills[L.v] = {v:L.v, n:0, cost:0, fee:0});
+    f.n += n; got += n; f.cost = r5(f.cost + cost); f.fee = r5(f.fee + fee);
+    left = r5(left - cost - fee); room[L.v] = r5(room[L.v] - cost - fee);
+  });
+  const parts = venues.filter(v => fills[v]).map(v => { const f = fills[v]; f.avg = f.cost / f.n * 100; return f; });
+  const n = parts.reduce((a, p) => a + p.n, 0), cost = r5(parts.reduce((a, p) => a + p.cost, 0)), fee = r5(parts.reduce((a, p) => a + p.fee, 0));
+  return {parts:parts, n:n, cost:cost, fee:fee, spend:r5(cost + fee), avg:n ? (cost + fee) / n * 100 : 0, left:left};
+}
+function sellQuote(m, v, side, n, t){
+  let left = n, gross = 0, fee = 0, sold = 0;
+  pmLadder(m, v, side, t, true).forEach(L => { if(left <= 0) return; const k = Math.min(left, L.n); gross += k * L.c / 100; fee += venueFee(v, k, L.c, m.cat); sold += k; left -= k; });
+  return {n:sold, gross:r5(gross), fee:r5(fee), net:r5(gross - fee), avg:sold ? gross / sold * 100 : 0};
+}
+
+/* ---------- value: best price against the market average ---------- */
+function venueOpen(v, mk){ return VENUES[v].closed.indexOf(mk) < 0; }
+function openVenues(m, mk){ return m.on.filter(v => venueOpen(v, mk)); }
+function pmFair(mk, m, t){
+  const xs = m.on.map(v => pmMid(m, v, t));
+  if(m.fx) xs.push(consensus(mk, m.fx, '1x2')[m.sel]);
+  return xs.length < 2 ? null : xs.reduce((a, x) => a + x, 0) / xs.length;
+}
+function pmBest(mk, m, side, t){
+  let best = null;
+  openVenues(m, mk).forEach(v => { const q = pmQuote(m, v, t), c = side === 'yes' ? q.ya : q.na, u = c / 100 + unitFee(v, c, m.cat); if(!best || u < best.u) best = {v:v, c:c, u:u}; });
+  return best;
+}
+function valueItems(mk, t){
+  const items = [];
+  FIXTURES.forEach(f => Object.keys(MKTS).forEach(mkt => {
+    const fair = consensus(mk, f.id, mkt);
+    MKTS[mkt].sels.forEach(sel => { const b = bestFor(mk, f.id, mkt, sel); items.push({kind:'bet', fx:f.id, mkt:mkt, sel:sel, best:b.o, book:b.book, fair:1 / fair[sel], edge:b.o * fair[sel] - 1}); });
+  }));
+  PM.forEach(m => {
+    const fy = pmFair(mk, m, t); if(fy == null) return;
+    let pick = null;
+    ['yes','no'].forEach(side => { const b = pmBest(mk, m, side, t); if(!b) return; const fs = side === 'yes' ? fy : 1 - fy, it = {kind:'pm', id:m.id, side:side, c:b.c, v:b.v, fair:fs * 100, edge:fs / b.u - 1}; if(!pick || it.edge > pick.edge) pick = it; });
+    if(pick) items.push(pick);
+  });
+  return items.sort((a, b) => b.edge - a.edge);
+}
+/* price gaps: Yes on one venue plus No on the other costs less than the 100 cents one of them must pay */
+function gapItems(mk, t){
+  const out = [];
+  PM.forEach(m => {
+    const vs = openVenues(m, mk); if(vs.length < 2) return;
+    [[vs[0], vs[1]], [vs[1], vs[0]]].forEach(pr => {
+      const a = pr[0], b = pr[1], ya = pmQuote(m, a, t).ya, na = pmQuote(m, b, t).na;
+      const fees = (unitFee(a, ya, m.cat) + unitFee(b, na, m.cat)) * 100, gain = 100 - ya - na - fees;
+      if(gain > 0.2) out.push({id:m.id, yes:a, no:b, ya:ya, na:na, fees:fees, gain:gain, pct:gain / (ya + na + fees)});
+    });
+  });
+  return out.sort((x, y) => y.pct - x.pct);
+}
+
+/* ---------- state, kept on this device ---------- */
+const KEY = 'oneslip.v2';
+let storageOK = true, S = null;
+function guessMarket(){ try{ const tz = Intl.DateTimeFormat().resolvedOptions().timeZone; return ORDER.find(k => MARKETS[k].tz.indexOf(tz) >= 0) || 'CM'; }catch(e){ return 'CM'; } }
+function fresh(){
+  return {v:2, market:guessMarket(), auto:true, theme:'auto', user:null, signedIn:false, links:{}, vlinks:{},
+    slip:{picks:[], stake:0, mode:'full', book:null, cap:0.5}, bets:[], pos:{}, orders:[], log:[],
+    caps:{}, capUsd:null, spent:{day:'', by:{}, usd:0}, pausedUntil:0, visits:0, round:0,
+    ui:{seg:'sports', feed:'all', pcat:'All', group:'All', dir:'all'}};
+}
+/* drop anything saved by an older build that no longer exists: markets, fixtures, bookmakers, broken shapes */
+function sanitize(){
+  const arr = x => Array.isArray(x) ? x : [], obj = x => (x && typeof x === 'object' && !Array.isArray(x)) ? x : {};
+  S.links = obj(S.links); S.vlinks = obj(S.vlinks); S.pos = obj(S.pos); S.caps = obj(S.caps);
+  S.bets = arr(S.bets); S.orders = arr(S.orders); S.log = arr(S.log).filter(e => e && typeof e.text === 'string');
+  if(!S.user || typeof S.user.name !== 'string' || !S.user.name.trim()){ S.user = null; S.signedIn = false; }
+  S.signedIn = !!S.signedIn;
+  Object.keys(S.links).forEach(k => { const a = k.split(':'), m = MARKETS[a[0]], l = S.links[k]; if(!m || !m.books.some(b => b.id === a[1]) || !l || !l.perms){ delete S.links[k]; return; } if(l.level !== 1 && !(l.balance >= 0)) l.balance = 0; });
+  Object.keys(S.vlinks).forEach(v => { const l = S.vlinks[v]; if(!VENUES[v] || !l || !l.perms) delete S.vlinks[v]; else if(!(l.balance >= 0)) l.balance = 0; });
+  Object.keys(S.pos).forEach(k => { const a = k.split('|'), p = S.pos[k], m = PMX[a[0]]; if(m && m.on.indexOf(a[1]) >= 0 && (a[2] === 'yes' || a[2] === 'no') && p && p.n > 0 && p.cost >= 0) return; if(p && p.cost > 0 && S.vlinks[a[1]]) S.vlinks[a[1]].balance = r5(S.vlinks[a[1]].balance + p.cost); delete S.pos[k]; });
+  S.orders = S.orders.filter(o => { const ok = o && PMX[o.m] && S.vlinks[o.v] && o.n > 0 && o.c >= 1 && o.c <= 99 && (o.side === 'yes' || o.side === 'no'); if(!ok && o && o.hold > 0 && S.vlinks[o.v]) S.vlinks[o.v].balance = r5(S.vlinks[o.v].balance + o.hold); return ok; });
+  S.slip.picks = arr(S.slip.picks).filter(p => p && FX[p.fx] && MKTS[p.mkt] && MKTS[p.mkt].sels.indexOf(p.sel) >= 0);
+  S.bets = S.bets.filter(b => b && MARKETS[b.mk] && bookById(b.book, b.mk) && Array.isArray(b.picks) && b.picks.length && b.picks.every(p => p && FX[p.fx] && MKTS[p.mkt]) && b.stake > 0 && b.odds > 0);
+  S.slip.stake = Math.min(1e9, +S.slip.stake > 0 ? +S.slip.stake : 0);
+  if([0.25, 0.34, 0.5, 0.75, 1].indexOf(S.slip.cap) < 0) S.slip.cap = 0.5;
+  if(S.slip.mode !== 'split') S.slip.mode = 'full';
+  if(['auto', 'light', 'dark'].indexOf(S.theme) < 0) S.theme = 'auto';
+  if(!(S.pausedUntil > 0)) S.pausedUntil = 0;
+  if(S.capUsd != null && !(S.capUsd > 0)) S.capUsd = null;
+  Object.keys(S.caps).forEach(k => { if(!MARKETS[k] || !(S.caps[k] > 0)) delete S.caps[k]; });
+  if(!S.spent || typeof S.spent.by !== 'object' || !S.spent.by) S.spent = {day:'', by:{}, usd:0};
+}
+function load(){
+  let raw = null, s = null;
+  try{ raw = localStorage.getItem(KEY); }catch(e){ storageOK = false; }
+  if(raw){ try{ s = JSON.parse(raw); }catch(e){ s = null; } }
+  const f = fresh();
+  if(s && s.v === 2){ S = Object.assign(f, s); S.slip = Object.assign(fresh().slip, s.slip || {}); S.ui = Object.assign(fresh().ui, s.ui || {}); S.spent = Object.assign(fresh().spent, s.spent || {}); }
+  else S = f;
+  if(!MARKETS[S.market]) S.market = 'CM';
+  try{ sanitize(); }catch(e){ S = fresh(); }
+}
+let LAST_SAVED = null;      /* lets another open tab see that the saved data changed */
+function save(){ if(!storageOK) return; try{ LAST_SAVED = JSON.stringify(S); localStorage.setItem(KEY, LAST_SAVED); }catch(e){ storageOK = false; } }
+
+function M(){ return MARKETS[S.market]; }
+function bookById(id, mk){ return MARKETS[mk || S.market].books.find(b => b.id === id); }
+function link(id, mk){ if(!S.signedIn) return null; return S.links[(mk || S.market) + ':' + id] || null; }
+function vlink(v){ if(!S.signedIn) return null; return S.vlinks[v] || null; }
+function myBooks(){ return M().books.filter(b => { const l = link(b.id); return l && l.perms.place !== 'off'; }); }
+function myVenues(m){ return VLIST.filter(v => { const l = vlink(v); return l && l.perms.place !== 'off' && venueOpen(v, S.market) && (!m || m.on.indexOf(v) >= 0); }); }
+function linkCount(){ return S.signedIn ? M().books.filter(b => link(b.id)).length + VLIST.filter(v => vlink(v)).length : 0; }
+function paused(){ return S.pausedUntil > now(); }
+function dayOf(ts){ const d = new Date(ts); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+function today(){ return dayOf(now()); }
+function spentToday(){ if(S.spent.day !== today()) S.spent = {day:today(), by:{}, usd:0}; return S.spent; }
+function capNow(){ return S.caps[S.market] != null ? S.caps[S.market] : null; }
+function capLeft(){ const c = capNow(); return c == null ? Infinity : Math.max(0, c - (spentToday().by[S.market] || 0)); }
+function usdCapLeft(){ return S.capUsd == null ? Infinity : Math.max(0, r2(S.capUsd - (spentToday().usd || 0))); }
+
+function money(n, mk){ const m = MARKETS[mk || S.market]; return Number(n).toLocaleString('en-US', {minimumFractionDigits:m.dec, maximumFractionDigits:m.dec}) + ' ' + m.cur; }
+function plain(n){ return Number(n).toLocaleString('en-US'); }
+function usd(n){ return (n < 0 ? '-$' : '$') + Math.abs(n).toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2}); }
+function ct(c){ return (Math.round(c * 10) / 10) + '¢'; }
+function pct(x, d){ return (x >= 0 ? '+' : '-') + Math.abs(x * 100).toFixed(d == null ? 1 : d) + '%'; }
+function sideName(s){ return s === 'yes' ? 'Yes' : 'No'; }
+function logIt(text){ S.log.unshift({ts:now(), text:text}); if(S.log.length > 40) S.log.length = 40; }
+function ago(ts){ const s = Math.max(0, (now() - ts) / 1000); return s < 60 ? 'just now' : s < 3600 ? Math.floor(s / 60) + ' min ago' : s < 86400 ? Math.floor(s / 3600) + ' h ago' : Math.floor(s / 86400) + ' d ago'; }
+
+/* ---------- connections ---------- */
+function startBalance(id, m){ return m.unit * (20 + Math.floor(rnd('bal|' + id + '|' + m.code) * 60)); }
+function connectBook(id){
+  const b = bookById(id), m = M();
+  S.links[S.market + ':' + id] = {level:b.level, perms:{place:'ask', autoMax:m.unit * 4}, balance:b.level === 1 ? null : startBalance(id, m), since:now()};
+  logIt('Connected ' + b.name + ' (' + LEVELS[b.level].name + ')');
+}
+function connectVenue(v){ S.vlinks[v] = {perms:{place:'ask'}, balance:250, since:now()}; logIt('Connected ' + VENUES[v].name + ' (Full connect)'); }
+function unlinkBook(id){ const b = bookById(id); delete S.links[S.market + ':' + id]; if(S.slip.book === id) S.slip.book = null; logIt('Removed ' + b.name); }
+function unlinkVenue(v){
+  S.orders = S.orders.filter(o => o.v !== v);
+  Object.keys(S.pos).forEach(k => { if(k.split('|')[1] === v) delete S.pos[k]; });
+  delete S.vlinks[v]; logIt('Removed ' + VENUES[v].name);
+}
+
+/* ---------- the slip (bookmaker bets) ---------- */
+function hasPick(fx, mkt, sel){ return S.slip.picks.some(p => p.fx === fx && p.mkt === mkt && p.sel === sel); }
+function togglePick(fx, mkt, sel){
+  const j = S.slip.picks.findIndex(p => p.fx === fx);
+  if(j >= 0 && S.slip.picks[j].mkt === mkt && S.slip.picks[j].sel === sel){ S.slip.picks.splice(j, 1); return 'removed'; }
+  if(j >= 0){ S.slip.picks[j] = {fx:fx, mkt:mkt, sel:sel}; return 'swapped'; }
+  S.slip.picks.push({fx:fx, mkt:mkt, sel:sel});
+  if(!S.slip.stake) S.slip.stake = M().unit * 2;
+  return 'added';
+}
+function slipOdds(bookId){ return r2(S.slip.picks.reduce((a, p) => a * odds(S.market, bookId, p.fx, p.mkt, p.sel), 1)); }
+function roomAt(b){ const l = link(b.id); if(!l) return 0; return l.level === 1 ? Infinity : l.balance; }
+function slipPlan(){
+  const m = M(), st = S.slip.stake || 0, books = myBooks();
+  if(!S.slip.picks.length) return {parts:[], left:st, why:'empty'};
+  if(!books.length) return {parts:[], left:st, why:'nobooks'};
+  if(st < m.min) return {parts:[], left:st, why:'min'};
+  if(S.slip.mode === 'split'){
+    const r = splitStake(st, books.map(b => ({id:b.id, o:slipOdds(b.id), room:roomAt(b)})), S.slip.cap, m);
+    return {parts:r.parts, left:r.left, why:r.left > 0 ? 'room' : ''};
+  }
+  let b = books.find(x => x.id === S.slip.book);
+  if(!b) b = books.slice().sort((x, y) => slipOdds(y.id) - slipOdds(x.id))[0];
+  const room = roomAt(b), use = Math.floor(Math.min(st, room) / m.step + 1e-9) * m.step;
+  return {parts:use >= m.min ? [{id:b.id, o:slipOdds(b.id), st:use}] : [], left:r2(st - (use >= m.min ? use : 0)), why:st > room ? 'room' : ''};
+}
+function planTotals(pl){ const st = pl.parts.reduce((a, p) => a + p.st, 0), ret = pl.parts.reduce((a, p) => a + p.st * p.o, 0); return {st:st, ret:r2(ret), o:st ? ret / st : 0}; }
+function trimBets(){ let room = 80 - S.bets.filter(b => b.status === 'open').length; if(S.bets.length > 80) S.bets = S.bets.filter(b => b.status === 'open' || room-- > 0); }
+function placeBet(part, how, picks){
+  const mk = S.market, l = S.links[mk + ':' + part.id], b = bookById(part.id), src = picks || S.slip.picks;
+  if(!src.length || !b || !l) return null;
+  if(l.level > 1) l.balance = r2(l.balance - part.st);
+  const bet = {id:uid(6), ts:now(), mk:mk, book:part.id, picks:src.map(p => ({fx:p.fx, mkt:p.mkt, sel:p.sel, o:odds(mk, part.id, p.fx, p.mkt, p.sel)})), stake:part.st, odds:part.o, ret:r2(part.st * part.o), status:'open', how:how};
+  S.bets.unshift(bet); trimBets();
+  const sp = spentToday(); sp.by[mk] = (sp.by[mk] || 0) + part.st;
+  logIt((how === 'code' ? 'Handed a ' : 'Placed a ') + money(part.st, mk) + ' bet ' + (how === 'code' ? 'to ' : 'at ') + b.name + ' at ' + part.o.toFixed(2));
+  return bet;
+}
+
+/* ---------- contracts: buy, sell, resting orders ---------- */
+function posKey(id, v, side){ return id + '|' + v + '|' + side; }
+function execBuy(m, side, plan){
+  plan.parts.forEach(p => {
+    const l = S.vlinks[p.v]; l.balance = r5(l.balance - p.cost - p.fee);
+    const k = posKey(m.id, p.v, side), pos = S.pos[k] || (S.pos[k] = {n:0, cost:0});
+    pos.n += p.n; pos.cost = r5(pos.cost + p.cost + p.fee);
+  });
+  const sp = spentToday(); sp.usd = r5((sp.usd || 0) + plan.spend);
+  logIt('Bought ' + plan.n + ' ' + sideName(side) + ' on "' + m.short + '" for ' + usd(plan.spend));
+}
+function execSell(key, n){
+  const a = key.split('|'), m = PMX[a[0]], pos = S.pos[key]; if(!m || !pos || !venueLive(a[1])) return null;
+  const q = sellQuote(m, a[1], a[2], Math.min(n, pos.n), now()); if(!q.n) return null;
+  const share = r5(pos.cost * q.n / pos.n);
+  pos.n -= q.n; pos.cost = r5(pos.cost - share); if(pos.n <= 0) delete S.pos[key];
+  S.vlinks[a[1]].balance = r5(S.vlinks[a[1]].balance + q.net);
+  logIt('Sold ' + q.n + ' ' + sideName(a[2]) + ' on "' + m.short + '" for ' + usd(q.net));
+  return {q:q, pl:r5(q.net - share)};
+}
+function placeLimit(m, v, side, c, n){
+  const hold = r5(n * c / 100), l = S.vlinks[v]; l.balance = r5(l.balance - hold);
+  S.orders.unshift({id:uid(6), ts:now(), day:today(), m:m.id, v:v, side:side, c:c, n:n, hold:hold});
+  const sp = spentToday(); sp.usd = r5((sp.usd || 0) + hold);
+  logIt('Resting order: ' + n + ' ' + sideName(side) + ' on "' + m.short + '" at ' + c + '¢');
+}
+function cancelOrder(id){
+  const i = S.orders.findIndex(o => o.id === id); if(i < 0) return;
+  const o = S.orders[i]; if(S.vlinks[o.v]) S.vlinks[o.v].balance = r5(S.vlinks[o.v].balance + o.hold);
+  const sp = spentToday(); if((o.day || dayOf(o.ts)) === sp.day) sp.usd = Math.max(0, r5((sp.usd || 0) - o.hold));     /* only an order placed today gives today's allowance back */
+  S.orders.splice(i, 1); logIt('Cancelled a waiting order');
+}
+/* a resting order fills when the venue's offer comes down to its price */
+/* can OneSlip send an order to this venue right now: signed in, linked, not view only, open in this country */
+function venueLive(v){ const l = S.vlinks[v]; return !!(S.signedIn && l && l.perms.place !== 'off' && venueOpen(v, S.market)); }
+/* Waiting orders fill only for the shares on offer at their price, once per depth refresh.
+   Nothing fills while betting is paused or while the venue cannot take orders. */
+function checkOrders(t){
+  let filled = 0; const bucket = Math.floor(t / 3e5);
+  if(paused()) return 0;
+  S.orders = S.orders.filter(o => {
+    const m = PMX[o.m], l = S.vlinks[o.v];
+    if(!m){ if(l) l.balance = r5(l.balance + o.hold); return false; }
+    if(!venueLive(o.v) || o.fb === bucket) return true;
+    const can = Math.min(o.n, pmLadder(m, o.v, o.side, t, false).filter(L => L.c <= o.c).reduce((a, L) => a + L.n, 0));
+    if(can <= 0) return true;
+    const cost = r5(can * o.c / 100), k = posKey(o.m, o.v, o.side), pos = S.pos[k] || (S.pos[k] = {n:0, cost:0});
+    pos.n += can; pos.cost = r5(pos.cost + cost); o.n -= can; o.hold = r5(o.hold - cost); o.fb = bucket; filled++;
+    logIt('Waiting order filled: ' + can + ' ' + sideName(o.side) + ' on "' + m.short + '" at ' + o.c + '¢' + (o.n > 0 ? ' (' + o.n + ' still waiting)' : ''));
+    return o.n > 0;
+  });
+  return filled;
+}
+function posValue(key, t){ const a = key.split('|'), m = PMX[a[0]], q = pmQuote(m, a[1], t); return S.pos[key].n * (a[2] === 'yes' ? q.yb : q.nb) / 100; }
+
+/* ---------- practice results: draw outcomes by chance, using each market's own odds ---------- */
+function settleAll(){
+  S.round = (S.round || 0) + 1;
+  const R = S.round, res = {};
+  function fxRes(id){ if(res[id]) return res[id]; const f = FX[id], a = rnd('r1|' + id + '|' + R); return res[id] = {r:a < f.p[0] ? '1' : a < f.p[0] + f.p[1] ? 'X' : '2', o:rnd('r2|' + id + '|' + R) < f.over, b:rnd('r3|' + id + '|' + R) < f.btts}; }
+  function pickWon(p){ const x = fxRes(p.fx); return p.mkt === '1x2' ? x.r === p.sel : p.mkt === 'ou25' ? (p.sel === 'O') === x.o : (p.sel === 'Y') === x.b; }
+  let won = 0, lost = 0;
+  S.bets.forEach(b => {
+    if(b.status !== 'open') return;
+    const w = b.picks.every(pickWon); b.status = w ? 'won' : 'lost';
+    if(w){ won++; const l = S.links[b.mk + ':' + b.book]; if(l && l.level > 1) l.balance = r2(l.balance + b.ret); } else lost++;
+    logIt((w ? 'Won ' + money(b.ret, b.mk) : 'Lost ' + money(b.stake, b.mk)) + ' at ' + bookById(b.book, b.mk).name);
+  });
+  Object.keys(S.pos).forEach(k => {
+    const a = k.split('|'), m = PMX[a[0]], pos = S.pos[k]; delete S.pos[k]; if(!m){ if(S.vlinks[a[1]]) S.vlinks[a[1]].balance = r5(S.vlinks[a[1]].balance + pos.cost); return; }
+    const yes = m.fx ? fxRes(m.fx).r === m.sel : rnd('rp|' + m.id + '|' + R) < m.p, w = (a[2] === 'yes') === yes;
+    if(w){ won++; if(S.vlinks[a[1]]) S.vlinks[a[1]].balance = r5(S.vlinks[a[1]].balance + pos.n); } else lost++;
+    logIt('"' + m.short + '" settled ' + (yes ? 'Yes' : 'No') + ': ' + (w ? 'paid ' + usd(pos.n) : 'lost ' + usd(pos.cost)));
+  });
+  trimBets();
+  return {won:won, lost:lost};
+}
+
+/* ---------- screen plumbing ---------- */
+const $ = s => document.querySelector(s);
+const QS = (() => { try{ return location.search || ''; }catch(e){ return ''; } })();
+const IS_APP = /[?&]app=android/.test(QS);
+/* test hooks are set by the test harness before the page starts. Nothing typed into the address can switch them on. */
+const TEST = (typeof window !== 'undefined' && window.__OS_TEST) || null;
+const calm = !!(TEST && TEST.calm) || (() => { try{ return matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){ return false; } })();
+const TAP_GUARD = TEST && TEST.calm ? 0 : 450;      /* ms in which a second tap cannot confirm something the first tap just revealed */
+const UI = {tab:'feed', sheet:null, args:null, chat:[], rv:null, tk:null, cn:null, sell:null, after:null, arm:false, install:null, sysDark:null, online:true};
+const TABS = ['feed','markets','slip','wallet','agent','account','directory'];
+const CAPS = [0.25, 0.34, 0.5, 0.75, 1];
+let PERSON = '';
+
+function later(ms, fn){ return setTimeout(fn, calm ? 0 : ms); }
+function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2600); }
+function attrs(o){ return Object.keys(o).map(k => ' data-' + k + '="' + esc(o[k]) + '"').join(''); }
+function levelPill(lv){ return '<span class="pill lv' + lv + '"><span class="sig" aria-hidden="true"><i class="f"></i><i' + (lv > 1 ? ' class="f"' : '') + '></i><i' + (lv > 2 ? ' class="f"' : '') + '></i></span>' + LEVELS[lv].name + '</span>'; }
+function tile(name){ const ini = (name.match(/[A-Z0-9]/g) || [Array.from(name)[0].toUpperCase()]).slice(0, 2).join(''); return '<span class="tile" aria-hidden="true">' + esc(ini) + '</span>'; }
+function kv(a, b, cls){ return '<div class="kv' + (cls ? ' ' + cls : '') + '"><span>' + a + '</span><b class="num">' + b + '</b></div>'; }
+function secHead(h, sub){ return '<div class="sec-head"><h1>' + h + '</h1>' + (sub ? '<p class="sub">' + sub + '</p>' : '') + '</div>'; }
+function chipRow(list, cur, act){ return '<div class="chips" role="group">' + list.map(c => '<button class="chip" data-act="' + act + '" data-v="' + esc(c[0]) + '" aria-pressed="' + (c[0] === cur) + '">' + esc(c[1]) + '</button>').join('') + '</div>'; }
+function signed(n, f){ return (n >= 0 ? '+' : '-') + f(Math.abs(n)); }
+function spark(vals, cls){
+  const w = 110, h = 36, lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals), sp = Math.max(hi - lo, 0.02);
+  const pts = vals.map((v, i) => (i * w / (vals.length - 1)).toFixed(1) + ',' + (h - 4 - (v - lo) / sp * (h - 8)).toFixed(1)).join(' ');
+  return '<svg class="spark' + (cls ? ' ' + cls : '') + '" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none" aria-hidden="true"><polyline points="' + pts + '"/></svg>';
+}
+function openNames(mk){ return VLIST.filter(v => venueOpen(v, mk)).map(v => VENUES[v].name); }
+
+function statusCard(){
+  if(!S.user) return '<div class="card hint"><div class="grow"><b>Set up once</b><span class="sub">Make your OneSlip account. This phone keeps you signed in.</span></div><button class="btn primary small" data-act="sheet" data-name="account">Start</button></div>';
+  if(!S.signedIn) return '<div class="card hint"><div class="grow"><b>Welcome back, ' + esc(S.user.name) + '</b><span class="sub">Your connected accounts are waiting.</span></div><button class="btn primary small" data-act="signIn">Sign in</button></div>';
+  if(!linkCount()) return '<div class="card hint"><div class="grow"><b>Connect your first account</b><span class="sub">' + M().books.length + ' bookmakers and ' + VLIST.length + ' prediction markets listed for ' + esc(M().name) + '.</span></div><button class="btn primary small" data-act="go" data-tab="directory">Browse</button></div>';
+  return '';
+}
+
+/* ---------- Feed: best value across bookmakers and markets ---------- */
+function edgeChip(e){ return '<span class="edge ' + (e > 0 ? 'up' : 'down') + '">' + pct(e) + ' edge</span>'; }
+function valueCard(x){
+  if(x.kind === 'bet'){
+    const f = FX[x.fx], on = hasPick(x.fx, x.mkt, x.sel);
+    return '<article class="card val"><div class="fx-top"><span>' + esc(f.league) + ' · ' + esc(f.when) + '</span>' + edgeChip(x.edge) + '</div><h3>' + esc(selLabel(f, x.mkt, x.sel)) + '</h3><p class="sub">' + esc(f.home) + ' v ' + esc(f.away) + '</p>' +
+      '<div class="val-row"><div><span class="lab">Best price</span><b class="big num">' + x.best.toFixed(2) + '</b><span class="sub">' + esc(x.book.name) + (link(x.book.id) ? ' · connected' : '') + '</span></div><div><span class="lab">Market average</span><b class="big num">' + x.fair.toFixed(2) + '</b><span class="sub">fair odds</span></div></div>' +
+      '<div class="btn-row"><button class="btn ' + (on ? 'dark' : 'primary') + ' small" data-act="pick"' + attrs({fx:x.fx, mkt:x.mkt, sel:x.sel}) + ' aria-pressed="' + on + '">' + (on ? 'In your slip' : 'Add to slip') + '</button><button class="btn small" data-act="sheet" data-name="compare"' + attrs({fx:x.fx, mkt:x.mkt}) + '>Compare all</button></div></article>';
+  }
+  const m = PMX[x.id];
+  return '<article class="card val"><div class="fx-top"><span>' + esc(m.cat) + ' · ' + esc(m.closes) + '</span>' + edgeChip(x.edge) + '</div><h3>' + esc(m.q) + '</h3>' +
+    '<div class="val-row"><div><span class="lab">Best price</span><b class="big num">' + sideName(x.side) + ' ' + x.c + '¢</b><span class="sub">' + VENUES[x.v].name + (vlink(x.v) ? ' · connected' : '') + '</span></div><div><span class="lab">Market average</span><b class="big num">' + Math.round(x.fair) + '¢</b><span class="sub">fair price</span></div></div>' +
+    '<div class="btn-row"><button class="btn primary small" data-act="ticket"' + attrs({id:m.id, side:x.side}) + '>Trade</button><button class="btn small" data-act="sheet" data-name="pm"' + attrs({id:m.id}) + '>Details</button></div></article>';
+}
+function gapCard(g){
+  const m = PMX[g.id], N = 20, up = x => Math.ceil(x * 100 - 1e-9) / 100, ay = up(N * g.ya / 100 + venueFee(g.yes, N, g.ya, m.cat)), an = up(N * g.na / 100 + venueFee(g.no, N, g.na, m.cat));
+  return '<article class="card val"><div class="fx-top"><span>' + esc(m.cat) + ' · ' + esc(m.closes) + '</span><span class="edge up">' + pct(g.pct) + ' locked</span></div><h3>' + esc(m.q) + '</h3><div class="rows">' +
+    kv('Buy Yes at ' + VENUES[g.yes].name, g.ya + '¢') + kv('Buy No at ' + VENUES[g.no].name, g.na + '¢') + kv('Fees on both', ct(g.fees)) + kv('One of the two pays', '100¢', 'tot') + '</div>' +
+    '<p class="fine">For ' + N + ' pairs you pay ' + usd(ay) + ' for Yes and ' + usd(an) + ' for No, and get ' + usd(N) + ' back whichever way it goes. Buy the same number on both sides. Prices move fast, and both markets must settle by the same rule.</p>' +
+    '<div class="btn-row"><button class="btn small" data-act="ticket"' + attrs({id:m.id, side:'yes', route:g.yes, amt:ay}) + '>Buy ' + N + ' Yes</button><button class="btn small" data-act="ticket"' + attrs({id:m.id, side:'no', route:g.no, amt:an}) + '>Buy ' + N + ' No</button></div></article>';
+}
+function renderFeed(){
+  const t = now(), mk = S.market, f = S.ui.feed;
+  let h = secHead('Best value right now', 'The best price for each pick, set against the market average. Bookmakers and prediction markets, side by side.') + statusCard() +
+    chipRow([['all','All'],['bets','Bookmakers'],['pm','Markets'],['gaps','Price gaps']], f, 'feed');
+  if(f === 'gaps'){
+    const g = gapItems(mk, t), on = openNames(mk);
+    h += g.length ? g.map(gapCard).join('') : '<div class="card empty"><b>No price gaps right now</b><p class="sub">' + (on.length < 2 ? 'A gap needs two markets you can trade. Only ' + (on[0] || 'none') + ' is open in ' + esc(M().name) + '.' : 'A gap shows up when two markets disagree by more than their fees.') + '</p></div>';
+    return h + '<p class="fine">A price gap is when Yes on one market plus No on another costs less than the 100¢ that one of them must pay.</p>';
+  }
+  const seen = {};
+  const items = valueItems(mk, t).filter(x => f === 'all' || (f === 'bets' ? x.kind === 'bet' : x.kind === 'pm')).filter(x => { const k = x.kind === 'bet' ? x.fx : x.id; seen[k] = (seen[k] || 0) + 1; return seen[k] <= 2; }).slice(0, 10);
+  return h + items.map(valueCard).join('') + '<p class="fine">Edge is how far the best price sits above the average of all prices. It is an estimate, not a promise. Most bets lose money over time.</p>';
+}
+
+/* ---------- Markets: matches and prediction markets ---------- */
+function fxCard(f){
+  const mk = S.market;
+  return '<article class="card fx"><div class="fx-top"><span>' + esc(f.league) + ' · ' + esc(f.when) + '</span><button class="link" style="padding:0" data-act="sheet" data-name="compare" data-fx="' + f.id + '" data-mkt="1x2">Compare all</button></div><h3>' + esc(f.home) + ' <span>v</span> ' + esc(f.away) + '</h3><div class="odds3">' +
+    ['1','X','2'].map(sel => { const b = bestFor(mk, f.id, '1x2', sel); return '<button class="odd" data-act="pick"' + attrs({fx:f.id, mkt:'1x2', sel:sel}) + ' aria-pressed="' + hasPick(f.id, '1x2', sel) + '"><span class="k">' + esc(selShort(f, '1x2', sel)) + '</span><span class="v">' + b.o.toFixed(2) + '</span><span class="w">' + esc(b.book.name) + '</span></button>'; }).join('') + '</div></article>';
+}
+function pmCard(m){
+  const t = now(), mk = S.market, ch = pmChance(m, t), d = Math.round((ch - pmChance(m, t - 864e5)) * 100), best = pmBest(mk, m, 'yes', t);
+  return '<div class="card pm" role="button" tabindex="0" data-act="sheet" data-name="pm" data-id="' + m.id + '"><div class="fx-top"><span>' + esc(m.cat) + ' · ' + esc(m.closes) + '</span><span class="chg ' + (d >= 0 ? 'up' : 'down') + '">' + (d >= 0 ? '+' : '-') + Math.abs(d) + '¢ in 24h</span></div><h3>' + esc(m.q) + '</h3>' +
+    '<div class="pm-row"><div class="pm-price"><b class="num">' + (best ? best.c : Math.round(ch * 100)) + '¢</b><span class="sub">Yes · ' + Math.round(ch * 100) + '% chance</span></div>' + spark(pmSeries(m, t, 24, 16)) + '</div><div class="vps">' +
+    m.on.map(v => { const open = venueOpen(v, mk); return '<span class="vp' + (open ? '' : ' off') + '">' + VENUES[v].name + ' ' + pmQuote(m, v, t).ya + '¢' + (open ? '' : ' · view only') + '</span>'; }).join('') + '</div></div>';
+}
+function renderMarkets(){
+  const mk = S.market, pmOn = S.ui.seg === 'pm';
+  let h = secHead(pmOn ? 'Prediction markets' : 'Matches', pmOn ? "Yes or No questions. The price is the crowd's chance, in cents on the dollar." : 'Best price from all ' + M().books.length + ' bookmakers in ' + esc(M().name) + '. Tap a price to add it to your slip.') +
+    '<div class="seg slim" role="group" aria-label="Type"><button data-act="seg" data-v="sports" aria-pressed="' + !pmOn + '">Sports</button><button data-act="seg" data-v="pm" aria-pressed="' + pmOn + '">Predictions</button></div>';
+  if(!pmOn) return h + chipRow(GROUPS.map(g => [g, g]), S.ui.group, 'group') + FIXTURES.filter(f => S.ui.group === 'All' || f.group === S.ui.group).map(fxCard).join('') + '<p class="fine">Sample fixtures and odds for this practice build.</p>';
+  const shut = VLIST.filter(v => !venueOpen(v, mk));
+  h += chipRow(PCATS.map(c => [c, c]), S.ui.pcat, 'pcat');
+  if(shut.length) h += '<p class="note" style="margin:0">' + shut.map(v => VENUES[v].name).join(' and ') + (shut.length > 1 ? ' are' : ' is') + ' not open in ' + esc(M().name) + ' under ' + (shut.length > 1 ? 'their' : 'its') + ' own rules. You see the price, but OneSlip sends no orders there.</p>';
+  return h + PM.filter(m => S.ui.pcat === 'All' || m.cat === S.ui.pcat).map(pmCard).join('') + '<p class="fine">Sample markets and prices. Each share pays $1 if you are right and nothing if you are wrong.</p>';
+}
+
+/* ---------- Slip: one bet, placed in full or split ---------- */
+function planHTML(){
+  const m = M(), sl = S.slip, pl = slipPlan(), tot = planTotals(pl), books = myBooks();
+  if(!S.user || !S.signedIn) return statusCard();
+  const offBooks = m.books.filter(b => link(b.id));
+  if(pl.why === 'nobooks' && offBooks.length) return '<div class="card hint"><div class="grow"><b>Your bookmakers are set to view only</b><span class="sub">Switch one to "Ask me every time" to place this slip.</span></div><button class="btn primary small" data-act="sheet" data-name="book" data-id="' + offBooks[0].id + '">Open</button></div>';
+  if(pl.why === 'nobooks') return '<div class="card hint"><div class="grow"><b>Connect a bookmaker</b><span class="sub">You need one connected bookmaker in ' + esc(m.name) + ' to place this slip.</span></div><button class="btn primary small" data-act="go" data-tab="directory">Browse</button></div>';
+  const ranked = books.map(b => ({b:b, o:slipOdds(b.id)})).sort((x, y) => y.o - x.o);
+  let h = '';
+  if(sl.mode === 'full'){
+    const cur = pl.parts[0] ? pl.parts[0].id : (books.find(b => b.id === sl.book) || ranked[0].b).id;
+    h += '<div class="stack" role="radiogroup" aria-label="Bookmaker">' + ranked.map(r => { const l = link(r.b.id); return '<button class="row" role="radio" data-act="book" data-id="' + r.b.id + '" aria-checked="' + (r.b.id === cur) + '"><span class="rad"></span><span class="grow"><b>' + esc(r.b.name) + '</b><span class="sub">' + (l.level === 1 ? 'Code handoff' : 'Balance ' + money(l.balance)) + '</span></span><span class="big num">' + r.o.toFixed(2) + '</span></button>'; }).join('') + '</div>';
+    let top = null; m.books.forEach(b => { const o = slipOdds(b.id); if(!top || o > top.o) top = {b:b, o:o}; });
+    if(top.o > ranked[0].o) h += '<p class="note">Best price is ' + top.o.toFixed(2) + ' at ' + esc(top.b.name) + ', which you have not connected. <button class="link" style="padding:0;display:inline" data-act="sheet" data-name="book" data-id="' + top.b.id + '">Connect it</button></p>';
+  } else {
+    h += '<div class="card"><div class="kv"><span>Most at one bookmaker</span><span class="stepper"><button data-act="cap" data-d="-1" aria-label="Lower the share">−</button><output>' + Math.round(sl.cap * 100) + '%</output><button data-act="cap" data-d="1" aria-label="Raise the share">+</button></span></div><div class="rows">' +
+      (pl.parts.length ? pl.parts.map(p => '<div class="row"><span class="grow"><b>' + esc(bookById(p.id).name) + '</b><span class="sub">at ' + p.o.toFixed(2) + '</span></span><span class="big num">' + money(p.st) + '</span></div>').join('') : '<p class="sub">No bookmaker can take this stake yet.</p>') + '</div></div>';
+  }
+  let block = '';
+  if(pl.why === 'min') block = 'The smallest stake is ' + money(m.min) + '.';
+  else if(paused()) block = 'Betting is paused. You can place bets again when the pause ends.';
+  else if(tot.st > capLeft()) block = 'This is over your daily limit. You have ' + money(capLeft()) + ' left today.';
+  else if(!pl.parts.length) block = 'Not enough balance at your bookmakers for this stake.';
+  else {
+    const stepped = Math.floor(sl.stake / m.step + 1e-9) * m.step;
+    if(stepped !== sl.stake) h += '<p class="note">Stakes in ' + m.cur + ' go in steps of ' + plain(m.step) + ', so this slip uses ' + money(stepped) + '.</p>';
+    if(tot.st < stepped) h += '<p class="note">Only ' + money(tot.st) + ' of your ' + money(stepped) + ' fits your balances' + (sl.mode === 'split' ? ' and the share limit' : '') + '. Lower the stake, raise the share or connect another bookmaker.</p>';
+  }
+  if(block) h += '<p class="note warn">' + block + '</p>';
+  return h + '<div class="card sum">' + kv('Stake', money(tot.st)) + kv(sl.mode === 'split' && pl.parts.length > 1 ? 'Blended odds' : 'Odds', tot.o ? tot.o.toFixed(sl.mode === 'split' && pl.parts.length > 1 ? 3 : 2) : '0.00') + kv('Return if it wins', money(tot.ret), 'tot') +
+    '<button class="btn primary block" data-act="review"' + (block || !pl.parts.length ? ' disabled' : '') + '>Review and place</button><p class="fine">' + (pl.parts.some(p => { const l = link(p.id); return l && l.level === 3 && l.perms.place === 'auto' && p.st <= l.perms.autoMax; }) ? 'Small bets go in without a second tap where you switched that on. You confirm the rest.' : 'You confirm every bet before it goes in.') + '</p></div>';
+}
+function renderSlip(){
+  const m = M(), sl = S.slip, open = S.bets.filter(b => b.status === 'open').length;
+  let h = secHead('Your slip', 'One slip. Place it at one bookmaker, or split it for the best mix of prices.');
+  if(!sl.picks.length) return h + '<div class="card empty"><b>No picks yet</b><p class="sub">Tap any price in Markets or Feed to add it here.</p><button class="btn primary" data-act="go" data-tab="markets">Browse matches</button></div>' + (open ? '<div class="card hint"><div class="grow"><b>' + open + ' open bet' + (open > 1 ? 's' : '') + '</b><span class="sub">Track them in your wallet.</span></div><button class="btn small" data-act="go" data-tab="wallet">Wallet</button></div>' : '');
+  h += '<div class="card">' + sl.picks.map(p => { const f = FX[p.fx], lab = selLabel(f, p.mkt, p.sel); return '<div class="pick"><div><b>' + esc(lab) + '</b><span class="sub">' + esc(f.home) + ' v ' + esc(f.away) + ' · ' + esc(MKTS[p.mkt].name) + '</span></div><div class="pick-r num"><span style="text-align:right">' + bestFor(S.market, p.fx, p.mkt, p.sel).o.toFixed(2) + '<span class="sub">best price</span></span><button class="x" data-act="unpick" data-fx="' + p.fx + '" aria-label="Remove ' + esc(lab) + '">×</button></div></div>'; }).join('') +
+    (sl.picks.length > 1 ? '<p class="fine" style="margin-top:8px">' + sl.picks.length + ' picks in one accumulator. All of them must win.</p>' : '') + '</div>';
+  h += '<div class="card"><label class="lab" for="stake">Stake (' + m.cur + ')</label><input class="inp num" id="stake" inputmode="decimal" autocomplete="off" value="' + esc(sl.stake || '') + '"><div class="chips five">' + [1, 2, 5, 10, 20].map(k => '<button class="chip" data-act="stake" data-v="' + (m.unit * k) + '">' + plain(m.unit * k) + '</button>').join('') + '</div></div>';
+  h += '<div class="seg" role="group" aria-label="How to place"><button data-act="mode" data-v="full" aria-pressed="' + (sl.mode === 'full') + '">Full<span>One bookmaker</span></button><button data-act="mode" data-v="split" aria-pressed="' + (sl.mode === 'split') + '">Split<span>Best mix of prices</span></button></div>';
+  return h + '<div id="plan" class="stack">' + planHTML() + '</div>';
+}
+
+/* ---------- Wallet: accounts, positions, bets, activity ---------- */
+function posRow(k, t){
+  const a = k.split('|'), m = PMX[a[0]], p = S.pos[k], val = posValue(k, t), pl = val - p.cost, q = pmQuote(m, a[1], t);
+  return '<div class="pos"><div class="grow"><b><span class="side ' + a[2] + '">' + sideName(a[2]) + '</span>' + esc(m.short) + '</b><span class="sub">' + plain(p.n) + ' shares at ' + VENUES[a[1]].name + ' · paid ' + ct(p.cost / p.n * 100) + ' · now ' + (a[2] === 'yes' ? q.yb : q.nb) + '¢</span></div><div class="pos-r"><b>' + usd(val) + '</b><span class="pl ' + (pl >= 0 ? 'up' : 'down') + '">' + signed(pl, usd) + '</span></div><button class="btn small" data-act="sheet" data-name="sell" data-key="' + k + '">Sell</button></div>';
+}
+function orderRow(o){
+  const m = PMX[o.m];
+  return '<div class="pos"><div class="grow"><b><span class="side ' + o.side + '">' + sideName(o.side) + '</span>' + esc(m.short) + '</b><span class="sub">' + plain(o.n) + ' shares at ' + o.c + '¢ · ' + VENUES[o.v].name + ' · ' + usd(o.hold) + ' held</span></div><button class="btn small" data-act="cancelOrder" data-id="' + o.id + '">Cancel</button></div>';
+}
+function betRow(b){
+  const bk = bookById(b.book, b.mk), p0 = b.picks[0], title = b.picks.length > 1 ? b.picks.length + ' picks, one accumulator' : selLabel(FX[p0.fx], p0.mkt, p0.sel);
+  return '<div class="pos"><div class="grow"><b><span class="side ' + b.status + '">' + (b.status === 'open' ? 'Open' : b.status === 'won' ? 'Won' : 'Lost') + '</span>' + esc(title) + '</b><span class="sub">' + esc(bk.name) + ' · ' + money(b.stake, b.mk) + ' at ' + b.odds.toFixed(2) + (b.how === 'code' ? ' · by code' : '') + '</span></div><div class="pos-r"><b>' + money(b.ret, b.mk) + '</b><span class="fine">' + (b.status === 'open' ? 'if it wins' : b.status === 'won' ? 'paid' : 'not paid') + '</span></div></div>';
+}
+function renderWallet(){
+  let h = secHead('Wallet', 'Every account you connected, in one place.');
+  if(!S.user || !S.signedIn) return h + statusCard();
+  const t = now(), m = M(), books = m.books.filter(b => link(b.id)), vens = VLIST.filter(v => vlink(v));
+  const cash = books.reduce((a, b) => a + (link(b.id).balance || 0), 0), vcash = vens.reduce((a, v) => a + vlink(v).balance, 0);
+  const keys = Object.keys(S.pos), pv = keys.reduce((a, k) => a + posValue(k, t), 0), any = books.length + vens.length, held = S.orders.reduce((a, o) => a + o.hold, 0);
+  h += '<div class="two"><div class="stat"><span class="lab">Bookmakers</span><b>' + money(cash) + '</b><span class="fine">' + books.length + ' connected in ' + esc(m.name) + '</span></div><div class="stat"><span class="lab">Markets</span><b>' + usd(vcash + pv + held) + '</b><span class="fine">' + usd(vcash) + ' cash, ' + usd(pv) + ' in shares' + (held ? ', ' + usd(held) + ' held for waiting orders' : '') + '</span></div></div>';
+  h += '<div class="card"><div class="h">Accounts</div><div class="rows">' +
+    books.map(b => { const l = link(b.id); return '<button class="row" data-act="sheet" data-name="book" data-id="' + b.id + '">' + tile(b.name) + '<span class="grow"><b>' + esc(b.name) + '</b><span class="sub">' + LEVELS[l.level].name + (l.perms.place === 'off' ? ' · view only' : '') + '</span></span><b class="num">' + (l.balance == null ? 'In their app' : money(l.balance)) + '</b></button>'; }).join('') +
+    vens.map(v => '<button class="row" data-act="sheet" data-name="venue" data-id="' + v + '">' + tile(VENUES[v].name) + '<span class="grow"><b>' + VENUES[v].name + '</b><span class="sub">' + (venueOpen(v, S.market) ? 'Full connect' + (vlink(v).perms.place === 'off' ? ' · view only' : '') : 'Not open in ' + esc(m.name)) + '</span></span><b class="num">' + usd(vlink(v).balance) + '</b></button>').join('') +
+    (any ? '' : '<p class="sub">Nothing connected yet in ' + esc(m.name) + '.</p>') + '</div><button class="btn block" style="margin-top:10px" data-act="go" data-tab="directory">' + (any ? 'Add another account' : 'Browse operators') + '</button></div>';
+  if(keys.length) h += '<div class="card"><div class="h">Positions</div>' + keys.map(k => posRow(k, t)).join('') + '</div>';
+  if(S.orders.length) h += '<div class="card"><div class="h">Waiting orders</div>' + S.orders.map(orderRow).join('') + '</div>';
+  const open = S.bets.filter(b => b.status === 'open'), done = S.bets.filter(b => b.status !== 'open').slice(0, 4);
+  if(open.length) h += '<div class="card"><div class="h">Open bets</div>' + open.map(betRow).join('') + '</div>';
+  if(keys.length || open.length) h += '<div class="card flat"><b>Play out results</b><p class="sub" style="margin:4px 0 10px">Practice only. Results are drawn by chance, using each market\'s own odds, so you can see how wins and losses land in your wallet.</p><button class="btn dark block" data-act="settle">Settle everything now</button></div>';
+  if(done.length) h += '<div class="card"><div class="h">Settled bets</div>' + done.map(betRow).join('') + '</div>';
+  if(S.log.length) h += '<div class="card"><div class="h">Activity</div>' + S.log.slice(0, 12).map(e => '<div class="logrow"><span>' + esc(e.text) + '</span><span>' + ago(e.ts) + '</span></div>').join('') + '</div>';
+  return h;
+}
+
+/* ---------- Directory: every operator in the country, connect once ---------- */
+function bookRow(b){
+  const l = link(b.id);
+  return '<button class="row" data-act="sheet" data-name="book" data-id="' + b.id + '">' + tile(b.name) + '<span class="grow"><b class="bname">' + esc(b.name) + '</b>' + levelPill(b.level) + '<span class="sub">' + (l ? '<span class="on">Connected</span>' + (l.balance != null ? ' · ' + money(l.balance) : '') : LEVELS[b.level].line) + '</span></span></button>';
+}
+function venueRow(v){
+  const V = VENUES[v], l = vlink(v), open = venueOpen(v, S.market);
+  return '<button class="row" data-act="sheet" data-name="venue" data-id="' + v + '">' + tile(V.name) + '<span class="grow"><b class="bname">' + V.name + '</b>' + (open ? levelPill(3) : '<span class="pill">Not open in ' + esc(M().name) + '</span>') + '<span class="sub">' + (l ? '<span class="on">Connected</span> · ' + usd(l.balance) : V.line) + '</span></span></button>';
+}
+function renderDirectory(){
+  const m = M(), d = S.ui.dir, pass = (lv, on) => d === 'all' || (d === 'on' ? on : String(lv) === d);
+  const books = m.books.filter(b => pass(b.level, !!link(b.id))), vens = VLIST.filter(v => pass(3, !!vlink(v)));
+  let h = secHead('Operators in ' + esc(m.name), m.books.length + ' bookmakers and ' + VLIST.length + ' prediction markets. Connect each one once. OneSlip remembers.') + (S.user && S.signedIn ? '' : statusCard()) +
+    chipRow([['all','All'],['on','Connected'],['3','Full connect'],['2','Sign in once'],['1','Code handoff']], d, 'dir');
+  h += '<div class="h" style="margin:4px 0 -4px">Bookmakers</div>' + (books.length ? '<div class="stack">' + books.map(bookRow).join('') + '</div>' : '<p class="sub">None match this filter.</p>');
+  h += '<div class="h" style="margin:8px 0 -4px">Prediction markets</div>' + (vens.length ? '<div class="stack">' + vens.map(venueRow).join('') + '</div>' : '<p class="sub">None match this filter.</p>');
+  h += '<details class="card"><summary>Three ways to connect</summary><div class="lvlist">' + [3, 2, 1].map(lv => '<div>' + levelPill(lv) + '<span>' + LEVELS[lv].line + '</span></div>').join('') + '</div></details>';
+  return h + '<p class="fine">Sample list for this practice build. Which bookmaker gets which kind of link depends on the deal each one signs. Ways to pay here: ' + m.pay.join(', ') + '. Names are examples only: OneSlip is not linked to these operators or endorsed by them.</p>';
+}
+
+/* ---------- Account: sign-in that sticks, limits, look, install ---------- */
+function standalone(){ try{ return matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; }catch(e){ return false; } }
+function installCard(){
+  let b;
+  if(IS_APP) b = '<p class="sub"><span class="on">Android app</span> It works without internet and keeps your data on this phone.</p>';
+  else if(standalone()) b = '<p class="sub"><span class="on">Installed</span> You opened OneSlip from your home screen.</p>';
+  else if(UI.install) b = '<p class="sub">Add OneSlip to your home screen. It opens full screen and works without internet.</p><button class="btn primary block" style="margin-top:10px" data-act="install">Install OneSlip</button>';
+  else b = '<p class="sub">Add OneSlip to your home screen. On Android Chrome, open the menu and tap Install app or Add to Home screen. On iPhone Safari, tap Share, then Add to Home Screen.</p>';
+  return '<div class="card"><div class="h">Install the app</div>' + b + '</div>';
+}
+function limitsCard(){
+  const m = M(), cap = capNow(), sp = spentToday();
+  const opt = (v, cur, label) => '<option value="' + (v == null ? '' : v) + '"' + (v === cur ? ' selected' : '') + '>' + label + '</option>';
+  return '<div class="card"><div class="h">Stay in control</div>' +
+    '<div class="kv"><label for="capSel">Daily limit, bookmakers in ' + esc(m.name) + '</label><select class="sel" id="capSel" data-chg="cap">' + [null, 10, 20, 50, 100].map(k => { const v = k == null ? null : m.unit * k; return opt(v, cap, v == null ? 'No limit' : money(v)); }).join('') + '</select></div>' +
+    '<div class="kv"><label for="usdSel">Daily limit, markets</label><select class="sel" id="usdSel" data-chg="capUsd">' + [null, 25, 50, 100, 250].map(v => opt(v, S.capUsd, v == null ? 'No limit' : usd(v))).join('') + '</select></div>' +
+    kv('Spent today', money(sp.by[S.market] || 0) + ' and ' + usd(sp.usd || 0)) +
+    (paused() ? '<p class="note warn">Betting is paused until ' + new Date(S.pausedUntil).toLocaleString('en-GB', {weekday:'short', day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'}) + '.</p><button class="btn block" data-act="unpause">End the pause (practice only)</button>'
+      : '<div class="btn-row" style="margin-top:8px"><button class="btn" data-act="pause" data-v="24">Pause 24 hours</button><button class="btn" data-act="pause" data-v="168">Pause 7 days</button></div>') +
+    '<p class="fine" style="margin-top:8px">The bookmaker limit is set for each country, because each one uses its own money. Bet only what you can afford to lose. If betting stops being fun, take a break.</p></div>';
+}
+function renderAccount(){
+  const m = M(), u = S.user, n = Object.keys(S.links).length + Object.keys(S.vlinks).length;
+  let h = secHead('Account', 'Sign in once. This phone remembers you and every account you connected.');
+  if(!u) h += statusCard();
+  else h += '<div class="card"><div class="row-top">' + tile(u.name) + '<div class="grow"><b>' + esc(u.name) + '</b><span class="sub">' + (u.phone ? esc(u.phone.replace(/.(?=.{3})/g, '•')) + ' · ' : '') + (S.signedIn ? '<span class="on">Signed in</span>' : 'Signed out') + '</span></div></div><p class="sub" style="margin-top:10px">' +
+    (S.signedIn ? 'You stay signed in when you close the app. ' + (n ? n + ' connected account' + (n > 1 ? 's come' : ' comes') + ' back with you.' : 'Accounts you connect will come back with you.') : 'Your ' + n + ' connection' + (n === 1 ? ' is' : 's are') + ' kept for you. Sign in to use ' + (n === 1 ? 'it' : 'them') + ' again.') + '</p>' +
+    '<div class="btn-row" style="margin-top:10px">' + (S.signedIn ? '<button class="btn" data-act="signOut">Sign out</button>' : '<button class="btn primary" data-act="signIn">Sign in</button>') + '</div></div>';
+  h += '<div class="card"><div class="h">Country</div>' + kv('Showing', esc(m.name) + ' (' + m.cur + ')') + kv('Legal age to bet', m.age ? m.age + '+' : 'Check the local rule') + kv('Prediction markets open', openNames(S.market).join(', ') || 'None') + '<button class="btn block" style="margin-top:8px" data-act="sheet" data-name="market">Change country</button></div>';
+  h += limitsCard();
+  h += '<div class="card"><div class="h">Look</div>' + chipRow([['auto','Match phone'],['light','Light'],['dark','Dark']], S.theme, 'theme') + '</div>';
+  h += installCard();
+  return h + '<div class="card"><div class="h">About this build</div><p class="sub">OneSlip ' + VERSION + ', practice mode. Prices are samples and no real money moves. Linking a real bookmaker or market needs a deal or an official key from that operator.</p>' + (storageOK ? '' : '<p class="note warn">This browser is blocking storage, so nothing is saved after you close the page.</p>') +
+    '<div class="btn-row" style="margin-top:10px"><button class="btn" data-act="sheet" data-name="about">How it works</button><button class="btn" data-act="sheet" data-name="legal">Terms and privacy</button><button class="btn danger" data-act="reset">' + (UI.arm ? 'Tap again to wipe' : 'Reset practice data') + '</button></div></div>';
+}
+
+/* ---------- Agent ---------- */
+function sugs(){ return ['Best price for Arsenal', 'Put ' + plain(M().unit * 10) + ' on Cameroon, split it', 'Buy $20 Yes on Bitcoin', 'Show me value picks', 'My balance']; }
+function msgHTML(g){
+  if(g.who === 'me') return '<div class="msg me">' + esc(g.t) + '</div>';
+  return '<div class="msg ag"><span>' + esc(g.t) + '</span>' + (g.rows && g.rows.length ? '<div class="mrows">' + g.rows.map(r => kv(esc(r[0]), esc(r[1]))).join('') + '</div>' : '') +
+    (g.acts ? '<div class="btn-row">' + g.acts.map(a => '<button class="btn small' + (a.main ? ' primary' : '') + '" data-act="' + a.act + '"' + attrs(a.data || {}) + '>' + esc(a.label) + '</button>').join('') + '</div>' : '') + '</div>';
+}
+function renderAgent(){
+  if(!UI.chat.length) UI.chat.push({who:'ag', t:'Hi' + (S.user ? ' ' + S.user.name.split(' ')[0] : '') + '. I can find the best price, build a slip, split a stake or set up a trade. You always confirm before anything is placed.'});
+  return secHead('Agent', 'Say what you want in plain words. Demo agent: simple rules, not a real AI yet.') + '<div class="chat" id="chat">' + UI.chat.map(msgHTML).join('') + '</div>' +
+    '<div class="chips sug">' + sugs().map(s => '<button class="chip" data-act="say" data-v="' + esc(s) + '">' + esc(s) + '</button>').join('') + '</div>' +
+    '<form class="composer" id="agentForm" autocomplete="off"><input class="inp" id="agentIn" placeholder="Ask or tell the agent" aria-label="Message the agent" enterkeyhint="send"><button class="btn primary" type="submit">Send</button></form>';
+}
+
+/* ---------- render and move ---------- */
+const VIEWS = {feed:renderFeed, markets:renderMarkets, slip:renderSlip, wallet:renderWallet, agent:renderAgent, account:renderAccount, directory:renderDirectory};
+/* if a screen ever throws, show a way out instead of a blank page */
+function fail(e){
+  try{ console.error(e); }catch(x){}
+  if(UI.sheet){ UI.sheet = null; UI.args = null; UI.rv = null; UI.tk = null; UI.cn = null; UI.sell = null; try{ renderSheet(); }catch(x){} }
+  const v = $('#view');
+  if(v) v.innerHTML = '<div class="card empty"><b>Something went wrong on this screen</b><p class="sub">Your data is still on this phone. Go back to the feed. If it keeps happening, reset the practice data.</p><div class="btn-row"><button class="btn primary" data-act="go" data-tab="feed">Go to feed</button><button class="btn danger" data-act="hardReset">Reset practice data</button></div></div>';
+}
+function render(){ try{ paint(); }catch(e){ fail(e); } }
+/* keyboard users keep their place when a screen redraws */
+function focusKey(root){ const a = document.activeElement; if(!a || !root || !root.contains(a)) return null; if(a.id) return '#' + a.id; if(!a.dataset || !a.dataset.act) return null; return Object.keys(a.dataset).map(k => '[data-' + k + '="' + String(a.dataset[k]).replace(/["\\]/g, '\\$&') + '"]').join(''); }
+function refocus(root, key){ if(!key || !root) return false; try{ const el = root.querySelector(key); if(el){ el.focus({preventScroll:true}); return true; } }catch(e){} return false; }
+function paint(){
+  const v = $('#view'), keep = v.dataset.tab === UI.tab ? v.scrollTop : 0, fk = focusKey(v);
+  v.innerHTML = (VIEWS[UI.tab] || renderFeed)(); v.dataset.tab = UI.tab; v.scrollTop = UI.tab === 'agent' ? v.scrollHeight : keep; refocus(v, fk);
+  document.querySelectorAll('.tab').forEach(b => { if(b.dataset.tab === UI.tab || (UI.tab === 'directory' && b.dataset.tab === 'wallet')) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+  const n = S.slip.picks.length, bd = $('#slipBadge'); bd.hidden = !n; bd.textContent = n;
+  $('#cc').textContent = S.market; $('#ccName').textContent = M().name;
+  const ab = $('#acctBtn');
+  if(S.user && S.signedIn){ ab.textContent = Array.from(S.user.name.trim())[0].toUpperCase(); ab.classList.add('me'); } else { ab.innerHTML = PERSON; ab.classList.remove('me'); }
+  const st = $('#strip'); st.className = 'strip' + (paused() ? ' warn' : !storageOK || !UI.online ? ' off' : '');
+  st.textContent = paused() ? 'Betting is paused. You can still look around and sell.' : !storageOK ? 'This browser blocks saving. Nothing is kept when you close.' : UI.online ? 'Practice mode. Sample prices. No real money.' : 'No internet. OneSlip still works: practice data lives on this phone.';
+  save();
+}
+function go(tab, replace){
+  if(TABS.indexOf(tab) < 0) tab = 'feed';
+  const same = UI.tab === tab; UI.tab = tab; UI.arm = false;
+  try{ if(replace) history.replaceState(null, '', '#' + tab); else if(location.hash !== '#' + tab) history.pushState(null, '', '#' + tab); }catch(e){}
+  render(); if(!same) $('#view').scrollTop = tab === 'agent' ? 1e6 : 0;
+}
+function refresh(){ if(UI.sheet) renderSheet(); render(); }
+function refreshPlan(){ const el = $('#plan'); if(el) el.innerHTML = planHTML(); save(); }
+
+/* ---------- sheets: panels that rise from the bottom ---------- */
+function head(title){ return '<div class="sheet-head"><h2 id="sheetTitle" tabindex="-1">' + title + '</h2><button class="icon-btn dark" data-act="closeSheet" aria-label="Close">×</button></div>'; }
+function ul(items){ return '<ul style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px">' + items.map(i => '<li>' + i + '</li>').join('') + '</ul>'; }
+function radio(act, data, on, title, sub){ return '<button class="row" role="radio" data-act="' + act + '"' + attrs(data) + ' aria-checked="' + on + '"><span class="rad"></span><span class="grow"><b>' + title + '</b><span class="sub">' + sub + '</span></span></button>'; }
+
+function aboutHTML(){
+  return '<span class="eyebrow">Practice build ' + VERSION + '</span><div class="display">Every bookmaker. Every market. One sign-in.</div>' +
+    '<p>OneSlip puts three things in one app: a value feed like AskBron, bookmaker odds for your country, and Yes or No markets like Kalshi and Polymarket.</p>' +
+    '<h3>What you can try</h3>' + ul(['Pick your country and see who operates there.', 'Connect each account once. Close the app, come back, and you are still signed in.', 'Compare prices, then place one bet in full or split it.', 'Trade Yes or No shares, sent to the cheapest market.', 'Ask the agent to do the legwork.']) +
+    '<h3>Three ways to connect</h3><div class="lv">' + [3, 2, 1].map(lv => '<div>' + levelPill(lv) + '<span>' + LEVELS[lv].line + '</span></div>').join('') + '</div>' +
+    '<h3>What is real and what is not</h3><p>The app, the sign-in that sticks, the maths and the fee rules are real. The prices, balances and results are samples. No real money moves, and no bookmaker or market is linked for real yet.</p>';
+}
+function sheetAbout(){ return head('How OneSlip works') + '<div class="sheet-body"><div class="about-in">' + aboutHTML() + '</div></div>'; }
+
+function sheetLegal(){
+  const m = M();
+  return head('Terms, privacy and safer betting') + '<div class="sheet-body"><div class="about-in">' +
+    '<h3>Practice build</h3><p>OneSlip ' + VERSION + ' is a practice app. Prices, balances and results are samples. You cannot place a real bet here, and you cannot win or lose real money.</p>' +
+    '<h3>Your data</h3><p>Your name, your settings and your practice bets are saved on this phone only. OneSlip sends nothing to a server and uses no trackers. "Reset practice data" in Account wipes all of it.</p>' +
+    '<h3>Operator names</h3><p>Bookmakers and markets are named only as examples of who operates in each country. OneSlip is not linked to them or endorsed by them. Each name belongs to its owner.</p>' +
+    '<h3>Adults only</h3><p>OneSlip is for adults who may bet by law where they live. ' + (m.age ? 'In ' + esc(m.name) + ' that means ' + m.age + ' or older.' : 'Check the legal age in ' + esc(m.name) + '.') + '</p>' +
+    '<h3>Safer betting</h3><p>Set a daily limit. Take a pause when you need one. Never bet money you need for rent, food or school. If betting is hurting you or someone close to you, stop and talk to someone you trust or to a local support service.</p>' +
+    '<h3>Not advice</h3><p>Value picks and edges are estimates made from sample prices. They are not tips and not financial advice.</p></div></div>';
+}
+function sheetMarket(){
+  return head('Choose your country') + '<div class="sheet-body"><p class="sub">OneSlip shows the bookmakers and markets you can use where you are.</p><div class="stack" role="radiogroup" aria-label="Country">' +
+    ORDER.map(k => { const pv = openNames(k); return '<button class="row" role="radio" data-act="country" data-v="' + k + '" aria-checked="' + (k === S.market) + '"><span class="cc">' + k + '</span><span class="grow"><b>' + esc(MARKETS[k].name) + '</b><span class="sub">' + MARKETS[k].books.length + ' bookmakers · ' + (pv.length ? pv.join(' and ') : 'no prediction market') + '</span></span><span class="rad"></span></button>'; }).join('') + '</div></div>';
+}
+
+/* compare one match across every bookmaker, plus the prediction markets when they list it */
+function sheetCompare(a){
+  const f = FX[a.fx], mk = S.market, mkt = a.mkt || '1x2', sels = MKTS[mkt].sels, t = now(), fair = consensus(mk, f.id, mkt);
+  const bests = sels.map(s => bestFor(mk, f.id, mkt, s).o);
+  let h = head(esc(f.home) + ' v ' + esc(f.away)) + '<div class="sheet-body"><div class="chips">' + Object.keys(MKTS).map(k => '<button class="chip" data-act="cmp" data-fx="' + f.id + '" data-mkt="' + k + '" aria-pressed="' + (k === mkt) + '">' + MKTS[k].name + '</button>').join('') + '</div>';
+  h += '<table class="cmp"><thead><tr><th>Bookmaker</th>' + sels.map(s => '<th>' + esc(selShort(f, mkt, s)) + '</th>').join('') + '</tr></thead><tbody>' +
+    M().books.map(b => '<tr><td><span class="bn">' + esc(b.name) + '</span>' + (link(b.id) ? '<span class="on small">connected</span>' : '') + '</td>' + sels.map((s, i) => { const o = odds(mk, b.id, f.id, mkt, s); return '<td><button class="cell' + (o === bests[i] ? ' best' : '') + '" data-act="pick"' + attrs({fx:f.id, mkt:mkt, sel:s}) + ' aria-pressed="' + hasPick(f.id, mkt, s) + '" aria-label="' + esc(b.name + ', ' + selLabel(f, mkt, s) + ', ' + o.toFixed(2)) + '">' + o.toFixed(2) + '</button></td>'; }).join('') + '</tr>').join('') +
+    '<tr><td><span class="bn">Market average</span><span class="sub" style="display:block;font-size:12px">fair odds, no margin</span></td>' + sels.map(s => '<td style="text-align:right;padding-right:10px;color:var(--muted);font-weight:600">' + (1 / fair[s]).toFixed(2) + '</td>').join('') + '</tr></tbody></table>';
+  if(f.pm && mkt === '1x2'){
+    h += '<div><div class="h">Same match on prediction markets</div><div class="stack">' + ['1', '2'].map(sel => {
+      const m = PMX['m-' + f.id + '-' + sel], bo = bestFor(mk, f.id, '1x2', sel).o;
+      return m.on.map(v => { const q = pmQuote(m, v, t), u = q.ya / 100 + unitFee(v, q.ya, m.cat), eq = 1 / u, open = venueOpen(v, mk);
+        return '<button class="row" ' + (open ? 'data-act="ticket"' + attrs({id:m.id, side:'yes', route:v}) : 'disabled') + '><span class="grow"><b>' + esc(selShort(f, '1x2', sel)) + ' at ' + VENUES[v].name + '</b><span class="sub">Yes share ' + q.ya + '¢. After fees that is like odds of ' + eq.toFixed(2) + (open ? (eq > bo ? ', better than any bookmaker here.' : ', below the best bookmaker.') : '. View only here.') + '</span></span><span class="big num">' + eq.toFixed(2) + '</span></button>'; }).join('');
+    }).join('') + '</div></div>';
+  }
+  return h + '<p class="fine">Tap a price to add it to your slip. Green is the best price. One pick per match.</p></div>';
+}
+
+/* one prediction market: chance, prices by venue, depth, your position */
+function sheetPm(a){
+  const m = PMX[a.id], t = now(), mk = S.market, ch = pmChance(m, t), by = pmBest(mk, m, 'yes', t), bn = pmBest(mk, m, 'no', t);
+  let h = head('Market') + '<div class="sheet-body"><div><div class="fx-top"><span>' + esc(m.cat) + ' · closes ' + esc(m.closes) + '</span><span>$' + m.vol.toFixed(1) + 'm traded</span></div><p class="qhead" style="margin-top:6px">' + esc(m.q) + '</p></div>';
+  h += '<div class="card flat"><div class="pm-price"><b class="num">' + Math.round(ch * 100) + '%</b><span class="sub">chance of Yes. The line shows the last 24 hours.</span></div>' + spark(pmSeries(m, t, 24, 32), 'big') + '</div>';
+  h += '<table class="cmp"><thead><tr><th>Market</th><th>Buy Yes</th><th>Buy No</th></tr></thead><tbody>' + m.on.map(v => {
+    const q = pmQuote(m, v, t), open = venueOpen(v, mk), cell = (side, c) => '<td><button class="cell' + (open && ((side === 'yes' ? by : bn) || {}).v === v ? ' best' : '') + '" ' + (open ? 'data-act="ticket"' + attrs({id:m.id, side:side, route:v}) : 'disabled') + ' aria-label="Buy ' + sideName(side) + ' at ' + VENUES[v].name + ', ' + c + ' cents">' + c + '¢</button></td>';
+    return '<tr class="vrow"><td><span class="bn">' + VENUES[v].name + '</span><span class="sub">' + (!open ? 'view only here' : vlink(v) ? '<span class="on">connected</span>' : 'not connected') + '</span></td>' + cell('yes', q.ya) + cell('no', q.na) + '</tr>'; }).join('') + '</tbody></table>';
+  if(by){
+    const L = pmLadder(m, by.v, 'yes', t, false).slice(0, 4), mx = Math.max.apply(null, L.map(x => x.n));
+    h += '<div><div class="lab">Yes shares on offer at ' + VENUES[by.v].name + '</div><div class="depth">' + L.map(x => '<div><i style="width:' + Math.round(x.n / mx * 100) + '%"></i><span>' + x.c + '¢</span><span>' + plain(x.n) + ' shares</span></div>').join('') + '</div></div>';
+  }
+  if(m.fx){ const b = bestFor(mk, m.fx, '1x2', m.sel); h += '<p class="note" style="margin:0">Same match at the bookmakers: best odds ' + b.o.toFixed(2) + ' at ' + esc(b.book.name) + '. That is like a ' + Math.round(100 / b.o) + '¢ share.</p>'; }
+  const mine = S.signedIn ? Object.keys(S.pos).filter(k => k.indexOf(m.id + '|') === 0) : [];
+  if(mine.length) h += '<div class="card"><div class="h">You hold</div>' + mine.map(k => posRow(k, t)).join('') + '</div>';
+  h += '<p class="fine">Each share pays $1 if you are right. Buy Yes if you think it will happen, No if you think it will not.</p>';
+  h += by ? '<div class="yn"><button class="y go" data-act="ticket"' + attrs({id:m.id, side:'yes'}) + '>Buy Yes ' + by.c + '¢<span>pays $1 if Yes</span></button><button class="n go" data-act="ticket"' + attrs({id:m.id, side:'no'}) + '>Buy No ' + bn.c + '¢<span>pays $1 if No</span></button></div>'
+    : '<p class="note warn">This market is only on ' + m.on.map(v => VENUES[v].name).join(' and ') + ', which is not open in ' + esc(M().name) + '. You can watch the price but not trade it here.</p>';
+  return h + '</div>';
+}
+
+/* ---------- the trade ticket ---------- */
+function tkOpen(d){ if(!PMX[d.id]) return; UI.tk = {id:d.id, side:d.side === 'no' ? 'no' : 'yes', amt:+d.amt > 0 ? +d.amt : 20, type:'market', route:d.route || 'best', lim:null, lv:null, step:'edit', frozen:null}; openSheet('ticket'); }
+function tkCalc(){
+  const k = UI.tk, m = PMX[k.id], t = now(), mine = myVenues(m), open = openVenues(m, S.market);
+  let preview = !mine.length, list = preview ? open : mine;
+  if(k.route !== 'best'){
+    if(list.indexOf(k.route) >= 0) list = [k.route];
+    else if(open.indexOf(k.route) >= 0){ list = [k.route]; preview = true; }      /* asked for one market that cannot take the order: show it, never swap in another */
+    else k.route = 'best';
+  }
+  const bal = {}; list.forEach(v => { bal[v] = preview ? Infinity : vlink(v).balance; });
+  const amt = Math.max(0, k.amt || 0), plan = routeBuy(m, k.side, amt, list, t, bal);
+  let single = null;
+  if(list.length > 1) list.forEach(v => { const r = routeBuy(m, k.side, amt, [v], t, bal); if(!single || r.n > single.n){ single = r; single.v = v; } });
+  return {m:m, t:t, mine:mine, open:open, preview:preview, list:list, plan:plan, single:single, amt:amt};
+}
+function tkGate(c, spend, venueShort){
+  if(!S.user || !S.signedIn) return {html:statusCard()};
+  if(needAge()) return {html:'<div class="card hint"><div class="grow"><b>Age check for ' + esc(M().name) + '</b><span class="sub">The legal age to bet here is ' + (M().age || 18) + '.</span></div><button class="btn primary small" data-act="sheet" data-name="age">Confirm</button></div>'};
+  if(c.preview){
+    const off = c.list.filter(v => vlink(v) && vlink(v).perms.place === 'off');
+    return {html:'<div class="card hint"><div class="grow"><b>' + (off.length ? VENUES[off[0]].name + ' is set to view only' : 'Connect ' + c.list.map(v => VENUES[v].name).join(' or ')) + '</b><span class="sub">' + (off.length ? 'Switch it to "Ask me every time" to trade there.' : 'You need a connected market to place this order.') + '</span></div><button class="btn primary small" data-act="sheet" data-name="venue" data-id="' + (off[0] || c.list[0]) + '">' + (off.length ? 'Open' : 'Connect') + '</button></div>' +
+      (UI.tk.route !== 'best' && c.mine.length ? '<button class="btn block" data-act="tkRoute" data-v="best">Use my connected markets instead</button>' : '')};
+  }
+  if(paused()) return {block:'Betting is paused. You can place orders again when the pause ends.'};
+  if(spend > usdCapLeft() + 1e-9) return {block:'This is over your daily limit for markets. You have ' + usd(usdCapLeft()) + ' left today.'};
+  if(venueShort) return {block:'Not enough cash at ' + venueShort + ' for this order.'};
+  return {};
+}
+function tkLimitHTML(c){
+  const k = UI.tk, m = c.m, list = c.preview ? c.open : c.mine;
+  if(!k.lv || list.indexOf(k.lv) < 0) k.lv = list[0];
+  const q = pmQuote(m, k.lv, c.t), ask = k.side === 'yes' ? q.ya : q.na;
+  if(k.lim == null) k.lim = Math.max(1, ask - 2);
+  const n = Math.floor(c.amt * 100 / k.lim + 1e-9), hold = r5(n * k.lim / 100), l = vlink(k.lv);
+  const g = tkGate(c, hold, l && l.balance + 1e-9 < hold ? VENUES[k.lv].name : '');
+  return (list.length > 1 ? '<div class="chips" role="group" aria-label="Market">' + list.map(v => '<button class="chip" data-act="tkLv" data-v="' + v + '" aria-pressed="' + (v === k.lv) + '">' + VENUES[v].name + '</button>').join('') + '</div>' : '') +
+    '<div class="card sum"><div class="kv"><span>Your price for ' + sideName(k.side) + '</span><span class="stepper"><button data-act="tkLim" data-d="-1" aria-label="Lower the price">−</button><output>' + k.lim + '¢</output><button data-act="tkLim" data-d="1" aria-label="Raise the price">+</button></span></div>' +
+    kv('Offer now at ' + VENUES[k.lv].name, ask + '¢') + kv('Shares', plain(n)) + kv('Held until it fills', usd(hold), 'tot') + kv('If ' + sideName(k.side) + ' is right you get', usd(n)) +
+    '<p class="fine">' + (k.lim >= ask ? 'Your price meets the offer. Shares on offer at your price or better are bought straight away, with the usual fee. Any rest waits.' : 'Your order waits at ' + VENUES[k.lv].name + ' until someone sells at ' + k.lim + '¢ or less. Waiting orders pay no fee in this sample.') + '</p></div>' +
+    (g.html || (g.block ? '<p class="note warn">' + g.block + '</p>' : '')) + (g.html ? '' : '<button class="btn primary block" data-act="tkReview"' + (g.block || !n ? ' disabled' : '') + '>Review order</button>');
+}
+function tkPlanHTML(c){
+  c = c || tkCalc();
+  const k = UI.tk, m = c.m, p = c.plan;
+  if(!c.open.length) return '<p class="note warn">This market is only on ' + m.on.map(v => VENUES[v].name).join(' and ') + ', which is not open in ' + esc(M().name) + '. You can watch the price but not trade it here.</p>';
+  if(k.type === 'limit') return tkLimitHTML(c);
+  let h = '';
+  if(!c.preview && c.mine.length > 1) h += '<div class="stack" role="radiogroup" aria-label="Where to buy">' + radio('tkRoute', {v:'best'}, k.route === 'best', 'Best price', 'Splits the order when that gets you more shares') + c.mine.map(v => radio('tkRoute', {v:v}, k.route === v, VENUES[v].name + ' only', 'Cash there: ' + usd(vlink(v).balance))).join('') + '</div>';
+  if(!p.n) h += '<p class="note">' + (c.amt <= 0 ? 'Enter an amount to see your order.' : c.preview ? 'That amount is too small to buy one share.' : 'Not enough cash at your connected markets to buy one share.') + '</p>';
+  else h += '<div class="card sum">' + p.parts.map(x => kv(VENUES[x.v].name, plain(x.n) + ' at ' + ct(x.avg))).join('') + kv('Shares', plain(p.n)) + kv('Fees', usd(p.fee)) + kv('You pay', usd(p.spend), 'tot') + kv('If ' + sideName(k.side) + ' is right you get', usd(p.n)) + kv('Profit if right', usd(p.n - p.spend) + ' (' + pct((p.n - p.spend) / p.spend, 0) + ')') +
+    (c.single && p.n > c.single.n ? '<p class="note" style="margin-bottom:0"><b>' + (p.n - c.single.n) + ' more share' + (p.n - c.single.n > 1 ? 's' : '') + '</b> than buying at ' + VENUES[c.single.v].name + ' alone.</p>' : '') + '</div>';
+  const g = tkGate(c, p.spend, '');
+  if(g.html) return h + g.html;
+  if(!g.block && p.n && c.amt - p.spend > Math.max(1, c.amt * 0.1)) h += '<p class="note">Only ' + usd(p.spend) + ' of your ' + usd(c.amt) + ' can be filled with the cash you hold and the shares on offer right now.</p>';
+  return h + (g.block ? '<p class="note warn">' + g.block + '</p>' : '') + '<button class="btn primary block" data-act="tkReview"' + (g.block || !p.n ? ' disabled' : '') + '>Review order</button>';
+}
+function sheetTicket(){
+  const k = UI.tk, m = PMX[k.id], f = k.frozen;
+  if(k.step === 'done') return head('Done') + '<div class="sheet-body"><p class="ok big">' + (f.type === 'limit' ? (f.rest ? (f.got ? 'Part filled, the rest is waiting' : 'Order is waiting') : 'Order filled') : 'Order filled') + '</p><p>' + (f.type === 'limit' ? (f.got ? plain(f.got) + ' ' + sideName(k.side) + ' shares bought now. ' : '') + (f.rest ? plain(f.rest) + ' ' + sideName(k.side) + ' shares waiting at ' + f.c + '¢ on ' + VENUES[f.v].name + '.' : '') : plain(f.plan.n) + ' ' + sideName(k.side) + ' shares for ' + usd(f.plan.spend) + '.') + '</p><p class="sub">' + esc(m.short) + '</p><div class="btn-row"><button class="btn" data-act="closeSheet">Close</button><button class="btn primary" data-act="go" data-tab="wallet">See wallet</button></div></div>';
+  if(k.step === 'review') return head('Check your order') + '<div class="sheet-body"><div class="card flat"><span class="lab" style="margin:0">Practice order</span><p class="qhead" style="margin-top:4px">Buy ' + sideName(k.side) + ': ' + esc(m.short) + '</p></div><div class="card sum">' +
+    (f.type === 'limit' ? kv('Market', VENUES[f.v].name) + kv('Shares', plain(f.n)) + kv('Your price', f.c + '¢') + kv('Held until it fills', usd(f.hold), 'tot') : f.plan.parts.map(x => kv(VENUES[x.v].name, plain(x.n) + ' at ' + ct(x.avg) + ', fee ' + usd(x.fee))).join('') + kv('You pay', usd(f.plan.spend), 'tot')) + kv('You get if right', usd(f.type === 'limit' ? f.n : f.plan.n)) + '</div>' +
+    (f.moved ? '<p class="note warn">Prices moved while this was open. These are the new numbers.</p>' : '') + '<p class="fine">In the live app each market checks the order with your own key before it goes in. Prices can move while you look.</p><div class="btn-row"><button class="btn" data-act="tkBack">Back</button><button class="btn primary" data-act="tkConfirm">Confirm order</button></div></div>';
+  const c = tkCalc(), by = pmBest(S.market, m, 'yes', c.t), bn = pmBest(S.market, m, 'no', c.t);
+  return head('Trade') + '<div class="sheet-body"><p class="qhead">' + esc(m.q) + '</p>' +
+    '<div class="yn" role="group" aria-label="Side"><button class="y" data-act="tkSide" data-v="yes" aria-pressed="' + (k.side === 'yes') + '">Yes' + (by ? ' ' + by.c + '¢' : '') + '<span>pays $1 if Yes</span></button><button class="n" data-act="tkSide" data-v="no" aria-pressed="' + (k.side === 'no') + '">No' + (bn ? ' ' + bn.c + '¢' : '') + '<span>pays $1 if No</span></button></div>' +
+    '<div><label class="lab" for="tkAmt">Amount to spend</label><div class="money-in"><input class="inp num" id="tkAmt" inputmode="decimal" autocomplete="off" value="' + esc(k.amt || '') + '"></div><div class="chips five">' + [5, 10, 25, 50, 100].map(x => '<button class="chip" data-act="tkAmt" data-v="' + x + '">$' + x + '</button>').join('') + '</div></div>' +
+    '<div class="seg slim" role="group" aria-label="Order type"><button data-act="tkType" data-v="market" aria-pressed="' + (k.type === 'market') + '">Buy now</button><button data-act="tkType" data-v="limit" aria-pressed="' + (k.type === 'limit') + '">Name my price</button></div>' +
+    '<div id="tkPlan" class="stack">' + tkPlanHTML(c) + '</div></div>';
+}
+
+function sheetSell(a){
+  const k = a.key, p = S.pos[k];
+  if(!p) return head('Sell shares') + '<div class="sheet-body"><p>This position is closed.</p><button class="btn block" data-act="closeSheet">Close</button></div>';
+  const x = k.split('|'), m = PMX[x[0]], t = now();
+  if(!UI.sell || UI.sell.key !== k) UI.sell = {key:k, n:p.n};
+  const n = Math.min(UI.sell.n, p.n), q = sellQuote(m, x[1], x[2], n, t), pl = q.net - p.cost * q.n / p.n, live = venueLive(x[1]);
+  const why = !venueOpen(x[1], S.market) ? VENUES[x[1]].name + ' is not open in ' + esc(M().name) + ', so OneSlip cannot send this order from here.' : VENUES[x[1]].name + ' is set to view only. Switch it to "Ask me every time" to sell.';
+  return head('Sell shares') + '<div class="sheet-body"><p class="qhead"><span class="side ' + x[2] + '">' + sideName(x[2]) + '</span>' + esc(m.short) + '</p><p class="sub">You hold ' + plain(p.n) + ' shares at ' + VENUES[x[1]].name + '. Shares can only be sold where you bought them.</p>' +
+    '<div class="chips" role="group" aria-label="How many">' + [[0.25, 'A quarter'], [0.5, 'Half'], [1, 'All']].map(r => { const v = Math.max(1, Math.round(p.n * r[0])); return '<button class="chip" data-act="sellN" data-v="' + v + '" aria-pressed="' + (v === n) + '">' + r[1] + ' (' + plain(v) + ')</button>'; }).join('') + '</div>' +
+    '<div class="card sum">' + kv('Shares to sell', plain(q.n)) + kv('Average price', ct(q.avg)) + kv('Fees', usd(q.fee)) + kv('You receive', usd(q.net), 'tot') + '<div class="kv"><span>Profit or loss</span><b class="num pl ' + (pl >= 0 ? 'up' : 'down') + '">' + signed(pl, usd) + '</b></div>' +
+    (q.n < n ? '<p class="note">Only ' + plain(q.n) + ' can be sold right now. There are not enough buyers for the rest.</p>' : '') + '</div>' + (live ? '' : '<p class="note warn">' + why + '</p>') + '<button class="btn primary block" data-act="sellGo"' + (q.n && live ? '' : ' disabled') + '>Sell ' + plain(q.n) + ' shares</button></div>';
+}
+
+/* ---------- operators: details, permissions, connect once ---------- */
+function canList(lv){ return ul(lv === 3 ? ['See your balance and open bets', 'Place the bets you confirm, straight from OneSlip', 'Auto-confirm small bets, if you switch that on'] : lv === 2 ? ['Keep you signed in on this phone', 'Fill in your slip on their page', 'Show their own confirm screen inside OneSlip'] : ['Build your slip and turn it into a booking code', 'Open their app with the slip loaded', 'Store nothing. No sign-in is needed']); }
+function sheetBook(a){
+  const b = bookById(a.id), l = link(b.id), L = LEVELS[b.level], m = M();
+  let h = head(esc(b.name)) + '<div class="sheet-body"><div class="row-top">' + tile(b.name) + '<div class="grow">' + levelPill(b.level) + '<span class="sub">' + L.line + '</span></div></div>';
+  if(!l) return h + '<p>' + L.what + '</p><div class="card flat"><div class="h">What OneSlip can do here</div>' + canList(b.level) + '</div><button class="btn primary block" data-act="connect" data-kind="book" data-id="' + b.id + '">' + (b.level === 1 ? 'Add ' : 'Connect ') + esc(b.name) + '</button></div>';
+  h += '<div class="card">' + kv('Status', '<span class="on">Connected</span>') + kv('Connected', ago(l.since)) + kv('Balance', l.balance == null ? 'Shown in their app' : money(l.balance)) + '</div>';
+  const opts = [['ask', 'Ask me every time', 'You confirm each bet.']];
+  if(b.level === 3) opts.push(['auto', 'Auto-confirm small bets', 'Bets under your limit go straight in.']);
+  opts.push(['off', 'View only', 'OneSlip shows prices but places nothing here.']);
+  h += '<div class="card"><div class="h">Placing bets</div><div class="stack" role="radiogroup" aria-label="Placing bets">' + opts.map(o => radio('perm', {kind:'book', id:b.id, v:o[0]}, l.perms.place === o[0], o[1], o[2])).join('') + '</div>' +
+    (l.perms.place === 'auto' ? '<div class="kv" style="margin-top:8px"><span>Auto-confirm up to</span><span class="stepper"><button data-act="autoMax" data-id="' + b.id + '" data-d="-1" aria-label="Lower the limit">−</button><output>' + plain(l.perms.autoMax) + '</output><button data-act="autoMax" data-id="' + b.id + '" data-d="1" aria-label="Raise the limit">+</button></span></div>' : '') + '</div>';
+  return h + '<div class="btn-row">' + (l.balance != null ? '<button class="btn" data-act="topUp" data-kind="book" data-id="' + b.id + '">Add practice funds</button>' : '') + '<button class="btn danger" data-act="unlink" data-kind="book" data-id="' + b.id + '">' + (UI.armUnlink === b.id ? 'Tap again to remove' : 'Remove') + '</button></div><p class="fine">Removing the link signs OneSlip out of ' + esc(b.name) + ' on this phone. Your ' + esc(b.name) + ' account itself is untouched.</p></div>';
+}
+function sheetVenue(a){
+  const V = VENUES[a.id], l = vlink(a.id), open = venueOpen(a.id, S.market), m = M();
+  let h = head(V.name) + '<div class="sheet-body"><div class="row-top">' + tile(V.name) + '<div class="grow">' + (open ? levelPill(3) : '<span class="pill">Not open in ' + esc(m.name) + '</span>') + '<span class="sub">' + V.line + '</span></div></div>';
+  if(!open) h += '<p class="note warn" style="margin:0">' + V.name + "'s own rules do not allow accounts from " + esc(m.name) + '. OneSlip shows its prices for comparison and sends no orders there.</p>';
+  h += '<div class="card flat"><div class="h">How the link works</div><p>' + V.how + '</p><p class="sub" style="margin-top:6px">Fees: ' + V.fee + '</p></div>';
+  if(!l) return h + (open ? '<button class="btn primary block" data-act="connect" data-kind="venue" data-id="' + a.id + '">Connect ' + V.name + '</button>' : '') + '</div>';
+  const held = Object.keys(S.pos).filter(k => k.split('|')[1] === a.id).length;
+  h += '<div class="card">' + kv('Status', '<span class="on">Connected</span>') + kv('Cash', usd(l.balance)) + kv('Positions', held) + '</div>' +
+    '<div class="card"><div class="h">Placing orders</div><div class="stack" role="radiogroup" aria-label="Placing orders">' + radio('perm', {kind:'venue', id:a.id, v:'ask'}, l.perms.place === 'ask', 'Ask me every time', 'You confirm each order.') + radio('perm', {kind:'venue', id:a.id, v:'off'}, l.perms.place === 'off', 'View only', 'OneSlip shows prices but sends no orders here.') + '</div></div>';
+  return h + '<div class="btn-row"><button class="btn" data-act="topUp" data-kind="venue" data-id="' + a.id + '">Add practice funds</button><button class="btn danger" data-act="unlink" data-kind="venue" data-id="' + a.id + '">' + (UI.armUnlink === a.id ? 'Tap again to remove' : 'Remove') + '</button></div>' + (UI.armUnlink === a.id ? '<p class="note warn">' + (held || S.orders.some(o => o.v === a.id) ? 'You hold positions or waiting orders there. OneSlip will stop showing them and their practice cash.' : 'This removes the link and its practice cash from this phone.') + '</p>' : '') + '</div>';
+}
+
+function needAge(){ return (M().age || 18) > ((S.user && S.user.age) || 0); }
+function startConnect(kind, id){
+  if(!S.user){ UI.after = {kind:kind, id:id}; openSheet('account'); return; }
+  if(!S.signedIn){ S.signedIn = true; toast('Signed in as ' + S.user.name); }
+  if(needAge()){ UI.after = {kind:kind, id:id}; openSheet('age'); return; }
+  UI.cn = {kind:kind, id:id, step:0}; openSheet('connect');
+}
+function cnSteps(){ const c = UI.cn; if(c.kind === 'venue') return ['vconsent']; const lv = bookById(c.id).level; return lv === 1 ? ['code'] : lv === 2 ? ['intro', 'signin'] : ['consent']; }
+function sheetConnect(){
+  const c = UI.cn, steps = cnSteps(), name = esc(c.kind === 'venue' ? VENUES[c.id].name : bookById(c.id).name);
+  if(c.step >= steps.length){
+    const l = c.kind === 'venue' ? vlink(c.id) : link(c.id);
+    return head('Connected') + '<div class="sheet-body"><p class="ok big">' + name + ' is connected</p><p>' + (c.kind === 'venue' ? 'You have ' + usd(l.balance) + ' of practice cash there.' : l.balance != null ? 'Practice balance: ' + money(l.balance) + '.' : 'Your slips will go there as booking codes.') + ' You will not be asked to sign in again on this phone.</p><div class="btn-row"><button class="btn" data-act="closeSheet">Done</button><button class="btn primary" data-act="go" data-tab="markets">Find a price</button></div></div>';
+  }
+  const s = steps[c.step];
+  let b = '<div class="progress" aria-hidden="true">' + steps.map((x, i) => '<i' + (i <= c.step ? ' class="f"' : '') + '></i>').join('') + '</div>';
+  if(s === 'code') b += '<p>No sign-in is needed for ' + name + '. OneSlip builds your slip, turns it into a booking code and opens ' + name + ' with it loaded.</p><p class="sub">You confirm and pay in their app. OneSlip stores nothing about your account there.</p><button class="btn primary block" data-act="cnNext">Add ' + name + '</button>';
+  if(s === 'intro') b += '<p>Next you sign in on ' + name + "'s own page, inside a sealed window.</p>" + ul(['OneSlip never sees or stores your password.', 'The session stays on this phone, in its own locked box.', 'You do this once. After that OneSlip opens ' + name + ' already signed in.']) + '<button class="btn primary block" data-act="cnNext">Open the ' + name + ' sign-in</button>';
+  if(s === 'signin') b += '<div class="frame"><div class="frame-bar"><span class="dot"></span>' + name + ' sign-in page (stand-in)</div><div class="frame-body"><div class="skel"></div><div class="skel"></div><div class="skel short"></div></div></div><p class="sub">Practice mode: this box stands in for their real page. Nothing is typed and nothing is sent. In the live app you sign in here once and the session stays on this phone.</p><button class="btn primary block" data-act="cnNext">Pretend I signed in</button>';
+  if(s === 'consent') b += '<p>' + name + ' asks you to approve OneSlip, one time.</p><div class="card flat"><div class="h">OneSlip will be able to</div>' + canList(3) + '</div><p class="sub">You can remove the link at any time, here or on their side. Practice mode: no real approval is sent.</p><button class="btn primary block" data-act="cnNext">Approve</button>';
+  if(s === 'vconsent') b += '<p>' + VENUES[c.id].how + '</p><div class="card flat"><div class="h">OneSlip will be able to</div>' + ul(['See your cash and your positions', 'Send the orders you confirm', 'Nothing else. OneSlip does not move money out']) + '</div><p class="sub">Practice mode: no real key or wallet is linked. You get $250 of practice cash.</p><button class="btn primary block" data-act="cnNext">Connect</button>';
+  return head('Connect ' + name) + '<div class="sheet-body">' + b + '</div>';
+}
+
+function sheetAccount(){
+  const m = M(), age = m.age ? 'I am ' + m.age + ' or older, and betting is legal for me in ' + esc(m.name) + '.' : 'I am old enough to bet by law in ' + esc(m.name) + ', and it is legal for me.';
+  return head('Create your account') + '<form class="sheet-body" id="acctForm" novalidate><p class="sub">One account for every bookmaker and market. You do this once.</p><div><label class="lab" for="acName">Your first name</label><input class="inp" id="acName" autocomplete="given-name" maxlength="30"></div><div><label class="lab" for="acPhone">Mobile number (optional)</label><input class="inp" id="acPhone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20"></div><label class="check"><input type="checkbox" id="acAge"><span>' + age + '</span></label><p class="err" id="acErr" role="alert" hidden></p><button class="btn primary block" type="submit">Create account</button><p class="fine">Practice mode: there is no password to make up. In the live app you confirm your number with a code. Your details stay on this phone and are sent nowhere.</p></form>';
+}
+function sheetAge(){
+  const m = M(), a = m.age || 18;
+  return head('Age check for ' + esc(m.name)) + '<div class="sheet-body"><p>The legal age to bet in ' + esc(m.name) + ' is ' + a + '.</p><label class="check"><input type="checkbox" id="ageOk"><span>I am ' + a + ' or older.</span></label><p class="err" id="ageErr" role="alert" hidden></p><button class="btn primary block" data-act="ageGo">Continue</button></div>';
+}
+
+/* ---------- review and place a slip, part by part ---------- */
+function startReview(){
+  if(S.user && needAge()) return openSheet('age');
+  const pl = slipPlan(), tot = planTotals(pl);
+  if(!pl.parts.length) return toast('Nothing to place yet.');
+  if(paused()) return toast('Betting is paused.');
+  if(tot.st > capLeft()) return toast('That is over your daily limit.');
+  UI.rv = {parts:pl.parts.map(p => Object.assign({status:'queue'}, p)), picks:S.slip.picks.map(p => ({fx:p.fx, mkt:p.mkt, sel:p.sel})), done:false};
+  openSheet('review'); later(500, stepReview);
+}
+function stepReview(){
+  const rv = UI.rv; if(!rv || UI.sheet !== 'review' || rv.done) return;
+  const p = rv.parts.find(x => x.status !== 'placed' && x.status !== 'skipped'); if(!p) return endReview();
+  const l = link(p.id); if(!l){ p.status = 'skipped'; return stepReview(); }
+  if(p.status === 'queue'){ p.status = 'checking'; renderSheet(); later(700, stepReview); return; }
+  if(p.status === 'checking'){
+    if(l.level === 1){ p.code = uid(6); p.status = 'code'; }
+    else if(l.level === 3 && l.perms.place === 'auto' && p.st <= l.perms.autoMax) return doPlace(p, 'direct');
+    else p.status = 'ready';
+    renderSheet();
+  }
+}
+function doPlace(p, how){
+  const rv = UI.rv; if(!rv || p.status === 'placed') return;
+  if(!placeBet(p, how, rv.picks)){ p.status = 'skipped'; toast('That bet could not be placed.'); renderSheet(); return later(400, stepReview); }
+  p.status = 'placed'; S.slip.stake = Math.max(0, r2((S.slip.stake || 0) - p.st));      /* if you stop half way, the slip shows only what is left */
+  save(); renderSheet(); later(400, stepReview);
+}
+function endReview(){ UI.rv.done = true; S.slip.picks = []; S.slip.stake = 0; S.slip.book = null; save(); renderSheet(true); render(); }
+function partHTML(p){
+  const b = bookById(p.id), l = link(p.id), name = esc(b.name); let body = '';
+  if(p.status === 'queue') body = '<span class="sub">Waiting its turn</span>';
+  else if(p.status === 'checking') body = '<span class="working">Checking the price at ' + name + '</span>';
+  else if(p.status === 'ready' && l.level === 3) body = '<span class="sub">The price holds. Ready to go in directly.</span><button class="btn primary block" data-act="rvConfirm" data-id="' + p.id + '">Confirm ' + money(p.st) + '</button>';
+  else if(p.status === 'ready') body = '<div class="frame"><div class="frame-bar"><span class="dot"></span>' + name + ' bet screen (stand-in)</div><div class="frame-body"><span class="sub">Their own confirm screen shows here, with your slip filled in.</span><button class="btn primary block" data-act="rvConfirm" data-id="' + p.id + '">Confirm on ' + name + '</button></div></div>';
+  else if(p.status === 'code') body = '<div class="code"><span class="lab">Booking code</span><b class="mono">' + p.code + '</b></div><div class="btn-row"><button class="btn" data-act="rvCopy" data-id="' + p.id + '">Copy code</button><button class="btn primary" data-act="rvConfirm" data-id="' + p.id + '">I placed it there</button></div><span class="fine">Open ' + name + ', load this code, then confirm and pay in their app.</span>';
+  else if(p.status === 'skipped') body = '<span class="sub">Skipped. It could not be placed.</span>';
+  else body = '<span class="ok">' + (l && l.level === 1 ? 'Handed off' : 'Placed') + '</span>';
+  return '<div class="part"><div class="part-top"><span class="grow">' + name + '</span><span class="num">' + money(p.st) + ' at ' + p.o.toFixed(2) + '</span></div>' + body + '</div>';
+}
+function sheetReview(){
+  const rv = UI.rv; if(!rv) return head('Review and place') + '<div class="sheet-body"></div>';
+  if(rv.done){
+    const done = rv.parts.filter(p => p.status === 'placed'), st = done.reduce((a, p) => a + p.st, 0), ret = done.reduce((a, p) => a + p.st * p.o, 0);
+    return head('All done') + '<div class="sheet-body"><p class="ok big">' + (done.length > 1 ? done.length + ' bets placed' : done.length ? 'Bet placed' : 'Nothing was placed') + '</p><div class="card sum">' + kv('Total stake', money(st)) + kv('Return if it wins', money(r2(ret)), 'tot') + '</div><div class="btn-row"><button class="btn" data-act="closeSheet">Close</button><button class="btn primary" data-act="go" data-tab="wallet">See wallet</button></div></div>';
+  }
+  return head('Review and place') + '<div class="sheet-body"><p class="sub">' + (rv.parts.length > 1 ? 'Your stake is split across ' + rv.parts.length + ' bookmakers. Each one confirms its own part.' : 'One bookmaker, one bet.') + '</p>' + rv.parts.map(partHTML).join('') + '<p class="fine">Practice mode: nothing is sent to any bookmaker.</p></div>';
+}
+
+const SHEETS = {market:sheetMarket, about:sheetAbout, legal:sheetLegal, compare:sheetCompare, pm:sheetPm, ticket:sheetTicket, sell:sheetSell, book:sheetBook, venue:sheetVenue, connect:sheetConnect, account:sheetAccount, age:sheetAge, review:sheetReview};
+function openSheet(name, args){
+  if(!UI.sheet) UI.opener = focusKey($('#view')) || focusKey($('.topbar')) || focusKey($('.tabbar'));
+  /* one history step for the panel, so the phone's Back button closes it instead of leaving the app */
+  if(!UI.sheetHist){ try{ history.pushState({sheet:1}, '', location.href); UI.sheetHist = true; }catch(e){} }
+  UI.sheet = name; UI.args = args || {}; renderSheet(true);
+}
+/* while a panel is open, the screen behind it cannot be tabbed into or read out */
+function setInert(on){ ['.topbar', '#strip', '#view', '.tabbar'].forEach(s => { const el = $(s); if(!el) return; if(on){ el.setAttribute('inert', ''); el.setAttribute('aria-hidden', 'true'); } else { el.removeAttribute('inert'); el.removeAttribute('aria-hidden'); } }); }
+function renderSheet(top){
+  const el = $('#sheet'), bd = $('#backdrop');
+  setInert(!!UI.sheet);
+  if(!UI.sheet){ el.classList.remove('open'); bd.classList.remove('open'); el.innerHTML = ''; return; }
+  const old = el.querySelector('.sheet-body'), keep = old && !top ? old.scrollTop : 0;
+  let html;
+  try{ html = SHEETS[UI.sheet](UI.args); }
+  catch(e){ try{ console.error(e); }catch(x){} UI.sheet = null; UI.args = null; UI.rv = null; UI.tk = null; UI.cn = null; UI.sell = null; setInert(false); el.classList.remove('open'); bd.classList.remove('open'); el.innerHTML = ''; toast('That panel could not open. Please try again.'); return; }
+  el.innerHTML = html; el.classList.add('open'); bd.classList.add('open');
+  const nb = el.querySelector('.sheet-body'); if(nb) nb.scrollTop = keep;
+  if(top){ const t = $('#sheetTitle'); if(t) try{ t.focus({preventScroll:true}); }catch(e){} }
+}
+/* how: 'pop' = Back already stepped the history; 'keep' = something else takes over the history step right away */
+function closeSheet(how){
+  if(!UI.sheet) return;
+  UI.sheet = null; UI.args = null; UI.rv = null; UI.tk = null; UI.cn = null; UI.sell = null; UI.after = null; UI.armUnlink = null;
+  if(how === 'pop') UI.sheetHist = false;
+  else if(how !== 'keep' && UI.sheetHist){ UI.sheetHist = false; UI.skipPop = true; try{ history.back(); }catch(e){ UI.skipPop = false; } }
+  renderSheet(); render();
+  if(!refocus($('#shell'), UI.opener)) try{ $('#view').focus({preventScroll:true}); }catch(e){}
+  UI.opener = null;
+}
+
+/* ---------- the agent: plain words in, a ready slip or order out. Simple rules for the practice build. ---------- */
+function norm(s){ return String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9$%.,' ]+/g, ' ').replace(/\s+/g, ' ').trim(); }
+function findBook(t){
+  const tt = t.replace(/[^a-z0-9]/g, '');
+  const b = M().books.slice().sort((x, y) => y.name.length - x.name.length).find(x => tt.indexOf(x.name.toLowerCase().replace(/[^a-z0-9]/g, '')) >= 0);
+  if(b) return {kind:'book', id:b.id, name:b.name};
+  const v = VLIST.find(x => tt.indexOf(VENUES[x].name.toLowerCase()) >= 0);
+  return v ? {kind:'venue', id:v, name:VENUES[v].name} : null;
+}
+function findAmount(t){
+  const m = /(\$)?\s?(\d[\d,]*(?:\.\d+)?)\s?(k|m)?\b/.exec(t.replace(/2\.5/g, ' ').replace(/\b(24|7)\s?(h|hours?|days?)\b/g, ' '));
+  if(!m) return null;
+  let n = parseFloat(m[2].replace(/,/g, '')); if(m[3] === 'k') n *= 1e3; if(m[3] === 'm') n *= 1e6;
+  return isFinite(n) && n > 0 ? {n:n, usd:!!m[1] || /dollar|usd/.test(t)} : null;
+}
+/* whole words only: "paris" must not match inside "comparison" */
+function wordAt(t, a){ const m = new RegExp('(^|[^a-z0-9])' + a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '($|[^a-z0-9])').exec(t); return m ? m.index + m[1].length : -1; }
+function firstAt(t, list){ return Math.min.apply(null, list.map(a => { const i = wordAt(t, a); return i < 0 ? 1e9 : i; })); }
+function findPick(t){
+  let best = null;
+  FIXTURES.forEach(f => {
+    const ih = firstAt(t, f.ah), ia = firstAt(t, f.aa); if(ih > 1e8 && ia > 1e8) return;
+    let mkt = '1x2', sel = ih <= ia ? '1' : '2';
+    if(/\b(against|to lose|loses?|lay)\b/.test(t)) sel = sel === '1' ? '2' : '1';      /* "against Chelsea" backs the other side */
+    if(/\bdraw\b|\btie\b/.test(t)) sel = 'X';
+    else if(/\bover (2\.5|\d|two|goals)/.test(t)){ mkt = 'ou25'; sel = 'O'; }
+    else if(/\bunder (2\.5|\d|two|goals)/.test(t)){ mkt = 'ou25'; sel = 'U'; }
+    else if(/both teams|btts/.test(t)){ mkt = 'btts'; sel = /\bnot\b|\bno\b/.test(t) ? 'N' : 'Y'; }
+    const at = Math.min(ih, ia); if(!best || at < best.at) best = {fx:f.id, mkt:mkt, sel:sel, at:at};
+  });
+  return best ? {fx:best.fx, mkt:best.mkt, sel:best.sel} : null;
+}
+function findPm(t){ let hit = null, score = 0; PM.forEach(m => m.kw.forEach(k => { if(k.length > score && wordAt(t, k) >= 0){ hit = m; score = k.length; } })); return hit; }
+
+function agentReply(text){
+  const t = norm(text), mk = S.market, m = M(), tt = now();
+  const pick = findPick(t), pm = findPm(t), amt = findAmount(t), bk = findBook(t);
+  if(/^(hi|hello|hey|help)\b|what can you/.test(t)) return {t:'I can compare prices, build and split a slip, set up a trade, show your wallet, or pause betting. Try one of these.', acts:sugs().slice(0, 3).map(s => ({label:s, act:'say', data:{v:s}}))};
+  if(/\b(pause|break|time out|stop betting)\b/.test(t)){ const h = /week|7/.test(t) ? 168 : 24; return {t:'I can pause betting for ' + (h === 24 ? '24 hours' : '7 days') + '. You can still look at prices while it is on.', acts:[{label:'Pause now', act:'pause', data:{v:h}, main:true}]}; }
+  if(/\b(balance|balances|wallet|how much|cash|funds)\b/.test(t)){
+    if(!S.signedIn) return {t:'Sign in or create your account first, then I can show what you hold.', acts:[{label:'Account', act:'go', data:{tab:'account'}, main:true}]};
+    const rows = m.books.filter(b => link(b.id)).map(b => [b.name, link(b.id).balance == null ? 'In their app' : money(link(b.id).balance)]).concat(VLIST.filter(v => vlink(v)).map(v => [VENUES[v].name, usd(vlink(v).balance)]));
+    return rows.length ? {t:'Here is what you hold in ' + m.name + '.', rows:rows, acts:[{label:'Open wallet', act:'go', data:{tab:'wallet'}, main:true}]} : {t:'Nothing is connected in ' + m.name + ' yet.', acts:[{label:'Browse operators', act:'go', data:{tab:'directory'}, main:true}]};
+  }
+  if(/\b(positions?|open bets?|my bets|orders?)\b/.test(t)){
+    if(!S.signedIn) return {t:'Sign in first, then I can show your bets and positions.', acts:[{label:'Account', act:'go', data:{tab:'account'}, main:true}]};
+    const nb = S.bets.filter(b => b.status === 'open').length, np = Object.keys(S.pos).length;
+    return {t:'You have ' + nb + ' open bet' + (nb === 1 ? '' : 's') + ', ' + np + ' position' + (np === 1 ? '' : 's') + ' and ' + S.orders.length + ' waiting order' + (S.orders.length === 1 ? '' : 's') + '.', acts:[{label:'Open wallet', act:'go', data:{tab:'wallet'}, main:true}]};
+  }
+  if(/\b(gaps?|arb|arbs|sure)\b/.test(t)){
+    const g = gapItems(mk, tt);
+    return g.length ? {t:'I see ' + g.length + ' price gap' + (g.length > 1 ? 's' : '') + ' right now. Check both markets settle by the same rule before you act.', rows:g.slice(0, 3).map(x => [PMX[x.id].short, pct(x.pct) + ' locked']), acts:[{label:'Show gaps', act:'feed', data:{v:'gaps'}, main:true}]} : {t:'No price gaps right now in ' + m.name + '. A gap needs two markets you can trade.'};
+  }
+  if(/\b(connect|link|add|sign in to)\b/.test(t) && bk) return {t:'Opening ' + bk.name + ' so you can connect it once.', acts:[{label:'Connect ' + bk.name, act:'sheet', data:{name:bk.kind, id:bk.id}, main:true}]};
+  if(/\b(value|tips?|picks?|edge|suggest|best bets?)\b/.test(t) && !pick && !pm){
+    const v = valueItems(mk, tt).slice(0, 3);
+    return {t:'Top value right now. Edge is an estimate, not a promise.', rows:v.map(x => [x.kind === 'bet' ? selLabel(FX[x.fx], x.mkt, x.sel) + ' at ' + x.best.toFixed(2) + ', ' + x.book.name : sideName(x.side) + ' on ' + PMX[x.id].short + ' at ' + x.c + '¢', pct(x.edge)]), acts:[{label:'Open feed', act:'go', data:{tab:'feed'}, main:true}]};
+  }
+  if(pm && /\bsell\b/.test(t)){
+    const key = S.signedIn ? Object.keys(S.pos).find(x => x.indexOf(pm.id + '|') === 0) : null;
+    return key ? {t:'You hold shares in "' + pm.short + '". Open the sell screen to choose how many.', acts:[{label:'Sell shares', act:'sheet', data:{name:'sell', key:key}, main:true}]} : {t:'You hold no shares in "' + pm.short + '", so there is nothing to sell.'};
+  }
+  if(pm && (!pick || /\b(buy|trade|shares?|yes|market)\b/.test(t))){
+    const side = /\bno\b/.test(t) && !/\byes\b/.test(t) ? 'no' : 'yes', budget = amt ? amt.n : 20, mine = myVenues(pm), list = mine.length ? mine : openVenues(pm, mk);
+    if(!list.length) return {t:'"' + pm.short + '" is only on ' + pm.on.map(v => VENUES[v].name).join(' and ') + ', which is not open in ' + m.name + '. I can show the price, but not trade it here.', acts:[{label:'See the market', act:'sheet', data:{name:'pm', id:pm.id}}]};
+    const bal = {}; list.forEach(v => { bal[v] = mine.length ? vlink(v).balance : Infinity; });
+    const p = routeBuy(pm, side, budget, list, tt, bal);
+    if(!p.n) return {t:'I could not fill any shares of "' + pm.short + '" with ' + usd(budget) + ' right now.', acts:[{label:'See the market', act:'sheet', data:{name:'pm', id:pm.id}}]};
+    return {t:'Cheapest way to buy ' + sideName(side) + ' on "' + pm.short + '" with ' + usd(budget) + (mine.length ? '.' : '. Connect a market to place it.'), rows:p.parts.map(x => [VENUES[x.v].name, plain(x.n) + ' shares at ' + ct(x.avg)]).concat([['You pay', usd(p.spend)], ['You get if right', usd(p.n)]]), acts:[{label:'Open the order', act:'ticket', data:{id:pm.id, side:side, amt:budget}, main:true}]};
+  }
+  if(pick){
+    const f = FX[pick.fx], label = selLabel(f, pick.mkt, pick.sel);
+    if(/\b(bet|put|stake|place|back)\b/.test(t) || (amt && !amt.usd && amt.n >= m.min && !/\b(odds|price|prices|best|compare|what|when|time|kick)\b/.test(t))){
+      if(!hasPick(pick.fx, pick.mkt, pick.sel)) togglePick(pick.fx, pick.mkt, pick.sel);
+      if(amt) S.slip.stake = Math.max(m.min, Math.round(amt.n / m.step) * m.step);
+      if(/split|spread|share/.test(t)) S.slip.mode = 'split'; else if(/\bfull\b|one book|single/.test(t)) S.slip.mode = 'full';
+      save();
+      if(!S.signedIn || !myBooks().length) return {t:'I added ' + label + ' to your slip. Connect a bookmaker and I can line it up to place.', acts:[{label:'Browse bookmakers', act:'go', data:{tab:'directory'}, main:true}, {label:'Open slip', act:'go', data:{tab:'slip'}}]};
+      const pl = slipPlan(), tot = planTotals(pl);
+      return {t:'Slip ready: ' + label + ', ' + money(S.slip.stake) + (S.slip.mode === 'split' ? ', split for the best mix.' : ', in full.') + ' Nothing goes in until you confirm.', rows:pl.parts.map(p => [bookById(p.id).name + ' at ' + p.o.toFixed(2), money(p.st)]).concat([['Return if it wins', money(tot.ret)]]), acts:[{label:'Review and place', act:'review', main:true}, {label:'Open slip', act:'go', data:{tab:'slip'}}]};
+    }
+    const rows = m.books.map(b => ({b:b, o:odds(mk, b.id, pick.fx, pick.mkt, pick.sel)})).sort((x, y) => y.o - x.o).slice(0, 3).map(x => [x.b.name + (link(x.b.id) ? ' (connected)' : ''), x.o.toFixed(2)]);
+    if(f.pm && pick.mkt === '1x2' && pick.sel !== 'X'){ const b = pmBest(mk, PMX['m-' + f.id + '-' + pick.sel], 'yes', tt); if(b) rows.push([VENUES[b.v].name + ', Yes share', b.c + '¢, like odds ' + (1 / b.u).toFixed(2)]); }
+    return {t:'Best prices for ' + label + ' (' + f.home + ' v ' + f.away + ').', rows:rows, acts:[{label:hasPick(pick.fx, pick.mkt, pick.sel) ? 'Open slip' : 'Add to slip', act:hasPick(pick.fx, pick.mkt, pick.sel) ? 'go' : 'pick', data:hasPick(pick.fx, pick.mkt, pick.sel) ? {tab:'slip'} : pick, main:true}, {label:'Compare all', act:'sheet', data:{name:'compare', fx:pick.fx, mkt:pick.mkt}}]};
+  }
+  return {t:'I did not catch that. Name a team, a market or an amount. For example: "Put ' + plain(m.unit * 10) + ' on Arsenal, split it".', acts:[{label:'What can you do?', act:'say', data:{v:'help'}}]};
+}
+function say(text){
+  text = String(text || '').trim().slice(0, 200); if(!text) return;
+  UI.chat.push({who:'me', t:text}); UI.chat.push(Object.assign({who:'ag'}, agentReply(text)));
+  if(UI.chat.length > 40) UI.chat.splice(0, UI.chat.length - 40);
+  if(UI.tab !== 'agent') go('agent'); else render();
+}
+
+/* ---------- actions: every tap in the app lands here ---------- */
+/* amounts typed by hand: "1,000" is a thousand, "12,50" is twelve and a half, anything odd or negative is nothing */
+function parseNum(s){
+  s = String(s).trim().replace(/\s/g, '');
+  if(!/^\d[\d.,]*$/.test(s)) return 0;
+  if(/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(s)) s = s.replace(/,/g, '');
+  else if(/^\d+,\d{1,2}$/.test(s)) s = s.replace(',', '.');
+  else if(s.indexOf(',') >= 0) return 0;
+  const n = parseFloat(s); return isFinite(n) && n >= 0 ? Math.min(n, 1e9) : 0;
+}
+function sysDark(){ if(UI.sysDark != null) return UI.sysDark; try{ return matchMedia('(prefers-color-scheme: dark)').matches; }catch(e){ return false; } }
+function applyTheme(){
+  const d = S.theme === 'auto' ? (sysDark() ? 'dark' : 'light') : S.theme;
+  document.documentElement.setAttribute('data-theme', d);
+  const mt = document.querySelector('meta[name="theme-color"]'); if(mt) mt.setAttribute('content', d === 'dark' ? '#0B1627' : '#0D1B2E');
+}
+function createAccount(){
+  const name = $('#acName').value.trim(), phone = $('#acPhone').value.trim(), err = $('#acErr');
+  if(name.length < 2){ err.textContent = 'Please enter your first name.'; err.hidden = false; $('#acName').focus(); return; }
+  if(!$('#acAge').checked){ err.textContent = 'Please confirm your age to go on.'; err.hidden = false; return; }
+  S.user = {name:name, phone:phone, age:M().age || 18, since:now()}; S.signedIn = true; logIt('Account created'); save();
+  const nx = UI.after; UI.after = null; toast('Welcome, ' + name + '. You are signed in.');
+  if(nx){ startConnect(nx.kind, nx.id); render(); } else closeSheet();
+}
+
+const ACT = {
+  go(d){ const had = !!UI.sheet, hist = !!UI.sheetHist; if(had){ closeSheet('keep'); UI.sheetHist = false; } go(d.tab, had && hist); },
+  sheet(d){ openSheet(d.name, Object.assign({}, d)); },
+  closeSheet(){ closeSheet(); },
+  feed(d){ S.ui.feed = d.v; if(UI.tab !== 'feed') go('feed'); else render(); },
+  seg(d){ S.ui.seg = d.v; render(); $('#view').scrollTop = 0; },
+  group(d){ S.ui.group = d.v; render(); },
+  pcat(d){ S.ui.pcat = d.v; render(); },
+  dir(d){ S.ui.dir = d.v; render(); },
+  theme(d){ S.theme = d.v; applyTheme(); render(); },
+  say(d){ say(d.v); },
+  cmp(d){ UI.args = {fx:d.fx, mkt:d.mkt}; renderSheet(); },
+
+  /* slip */
+  pick(d){ const r = togglePick(d.fx, d.mkt, d.sel); toast(r === 'removed' ? 'Removed from your slip' : r === 'swapped' ? 'Slip updated. One pick per match.' : 'Added to your slip'); refresh(); },
+  unpick(d){ S.slip.picks = S.slip.picks.filter(p => p.fx !== d.fx); render(); },
+  stake(d){ S.slip.stake = +d.v; render(); },
+  mode(d){ S.slip.mode = d.v; render(); },
+  book(d){ S.slip.book = d.id; refreshPlan(); },
+  cap(d){ const i = CAPS.indexOf(S.slip.cap); S.slip.cap = CAPS[clamp((i < 0 ? 2 : i) + (+d.d), 0, CAPS.length - 1)]; refreshPlan(); },
+  review(){ if(UI.sheet) closeSheet('keep'); startReview(); },
+  rvConfirm(d){ const p = UI.rv && UI.rv.parts.find(x => x.id === d.id), l = link(d.id); if(!p || !l || p.status === 'placed') return; doPlace(p, l.level === 1 ? 'code' : l.level === 3 ? 'direct' : 'screen'); },
+  rvCopy(d){ const p = UI.rv && UI.rv.parts.find(x => x.id === d.id); if(!p) return; try{ navigator.clipboard.writeText(p.code).then(() => toast('Code copied'), () => toast('Code: ' + p.code)); }catch(e){ toast('Code: ' + p.code); } },
+
+  /* trade ticket */
+  ticket(d){ tkOpen(d); },
+  tkSide(d){ UI.tk.side = d.v; UI.tk.lim = null; renderSheet(); },
+  tkAmt(d){ UI.tk.amt = +d.v; renderSheet(); },
+  tkType(d){ UI.tk.type = d.v; UI.tk.lim = null; renderSheet(); },
+  tkRoute(d){ UI.tk.route = d.v; renderSheet(); },
+  tkLv(d){ UI.tk.lv = d.v; UI.tk.lim = null; renderSheet(); },
+  tkLim(d){ UI.tk.lim = clamp(UI.tk.lim + (+d.d), 1, 99); renderSheet(); },
+  tkBack(){ UI.tk.step = 'edit'; renderSheet(true); },
+  tkReview(){
+    const k = UI.tk; if(!k || k.step !== 'edit') return;
+    const c = tkCalc(); if(c.preview) return;
+    if(k.type === 'limit'){ const n = Math.floor(c.amt * 100 / k.lim + 1e-9); if(!n) return; k.frozen = {type:'limit', v:k.lv, c:k.lim, n:n, hold:r5(n * k.lim / 100)}; }
+    else { if(!c.plan.n) return; k.frozen = {type:'market', plan:c.plan}; }
+    k.step = 'review'; renderSheet(true);
+  },
+  tkConfirm(){
+    const k = UI.tk; if(!k || k.step !== 'review') return;
+    const f = k.frozen, m = PMX[k.id], t = now();
+    if(paused()) return toast('Betting is paused.');
+    if(needAge()) return openSheet('age');
+    if(f.type === 'limit'){
+      const l = vlink(f.v);
+      if(!l || !venueLive(f.v) || l.balance + 1e-9 < f.hold) return toast('That order cannot go in right now.');
+      if(f.hold > usdCapLeft() + 1e-9) return toast('That is over your daily limit for markets.');
+      /* shares already on offer at your price or better are bought now, with the fee. Only the rest waits. */
+      const bal = {}; bal[f.v] = l.balance;
+      const first = routeBuy(m, k.side, Math.min(l.balance, f.hold), [f.v], t, bal, {maxC:f.c, maxN:f.n});
+      if(first.n) execBuy(m, k.side, first);
+      f.got = first.n; f.rest = f.n - first.n;
+      if(f.rest > 0){ f.rest = Math.min(f.rest, Math.floor(Math.min(l.balance, usdCapLeft()) * 100 / f.c + 1e-9)); if(f.rest > 0) placeLimit(m, f.v, k.side, f.c, f.rest); }
+      if(!f.got && !(f.rest > 0)) return toast('That order cannot go in right now.');
+    } else {
+      /* price it again at the moment of the tap: a review left open must not fill at an old price */
+      const c = tkCalc();
+      if(!c.plan.n || c.preview) return toast('That order can no longer be filled.');
+      if(c.plan.n !== f.plan.n || Math.abs(c.plan.spend - f.plan.spend) > 0.005){ k.frozen = {type:'market', plan:c.plan, moved:true}; renderSheet(); return toast('Prices moved. Check the new numbers, then confirm.'); }
+      if(c.plan.spend > usdCapLeft() + 1e-9) return toast('That is over your daily limit for markets.');
+      execBuy(m, k.side, c.plan);
+    }
+    k.step = 'done'; save(); renderSheet(true); render();
+  },
+  sellN(d){ if(UI.sell) UI.sell.n = +d.v; renderSheet(); },
+  sellGo(){ const s = UI.sell; if(!s) return; const r = execSell(s.key, s.n); if(!r) return toast('Nothing could be sold right now.'); toast('Sold ' + r.q.n + ' shares for ' + usd(r.q.net) + ' (' + signed(r.pl, usd) + ')'); closeSheet(); },
+  cancelOrder(d){ cancelOrder(d.id); toast('Order cancelled. Your cash is released.'); render(); },
+  settle(){ const r = settleAll(); toast(r.won + ' won, ' + r.lost + ' lost. Your wallet is updated.'); render(); },
+
+  /* account and connections */
+  signIn(){ if(!S.user) return openSheet('account'); S.signedIn = true; toast('Welcome back, ' + S.user.name + '.'); refresh(); },
+  signOut(){ S.signedIn = false; UI.chat = []; toast('Signed out. Your connections are kept for next time.'); refresh(); },
+  country(d){ if(!MARKETS[d.v]) return; if(d.v === S.market) return closeSheet(); S.market = d.v; S.auto = false; S.slip = fresh().slip; closeSheet(); toast('Now showing ' + M().name); },
+  connect(d){ startConnect(d.kind, d.id); },
+  cnNext(){
+    const c = UI.cn; if(!c || c.step >= cnSteps().length) return; c.step++;
+    if(c.step >= cnSteps().length){ if(c.kind === 'venue') connectVenue(c.id); else connectBook(c.id); save(); render(); }
+    renderSheet(true);
+  },
+  ageGo(){
+    if(!$('#ageOk').checked){ const e = $('#ageErr'); e.textContent = 'Please confirm your age to go on.'; e.hidden = false; return; }
+    S.user.age = M().age || 18; save();
+    const nx = UI.after; UI.after = null; if(nx) startConnect(nx.kind, nx.id); else closeSheet();
+  },
+  perm(d){ const l = d.kind === 'venue' ? vlink(d.id) : link(d.id); if(!l) return; l.perms.place = d.v; refresh(); },
+  autoMax(d){ const l = link(d.id), m = M(); if(!l) return; l.perms.autoMax = clamp(l.perms.autoMax + (+d.d) * m.unit * 2, m.unit * 2, m.unit * 40); refresh(); },
+  unlink(d){ if(UI.armUnlink !== d.id){ UI.armUnlink = d.id; return renderSheet(); } UI.armUnlink = null; const name = d.kind === 'venue' ? VENUES[d.id].name : bookById(d.id).name; if(d.kind === 'venue') unlinkVenue(d.id); else unlinkBook(d.id); closeSheet(); toast(name + ' removed.'); },
+  topUp(d){ if(d.kind === 'venue'){ const l = vlink(d.id); if(l) l.balance = r5(l.balance + 100); } else { const l = link(d.id); if(l && l.balance != null) l.balance = r2(l.balance + M().unit * 20); } toast('Practice funds added.'); refresh(); },
+  pause(d){ S.pausedUntil = Math.max(S.pausedUntil || 0, now() + (+d.v) * 36e5);      /* a new pause can only lengthen one that is running */ logIt('Paused betting for ' + (+d.v === 24 ? '24 hours' : '7 days')); toast('Betting is paused.'); refresh(); },
+  unpause(){ S.pausedUntil = 0; logIt('Pause ended'); refresh(); },
+  install(){ const e = UI.install; if(!e) return; try{ e.prompt(); e.userChoice.then(() => { UI.install = null; render(); }); }catch(x){ UI.install = null; render(); } },
+  hardReset(){ const th = S && S.theme; S = fresh(); if(th) S.theme = th; UI.arm = false; UI.chat = []; save(); toast('Practice data wiped.'); go('feed'); },
+  reset(){
+    if(!UI.arm){ UI.arm = true; render(); return; }
+    const th = S.theme; S = fresh(); S.theme = th; UI.arm = false; UI.chat = []; save(); toast('Practice data wiped.'); go('feed');
+  }
+};
+
+/* actions that commit something. They ignore a tap that lands within a moment of the tap before it. */
+const GUARDED = {tkConfirm:1, rvConfirm:1, sellGo:1, cancelOrder:1, signIn:1, signOut:1, reset:1, hardReset:1, unlink:1, settle:1, pause:1, unpause:1, cnNext:1, ageGo:1};
+
+/* ---------- wiring ---------- */
+function syncHash(e){
+  if(e && e.type === 'popstate'){
+    if(UI.skipPop){ UI.skipPop = false; return; }
+    if(UI.sheet) return closeSheet('pop');            /* Back closes the open panel */
+    UI.sheetHist = false;
+  }
+  let tab = (location.hash || '').slice(1); if(TABS.indexOf(tab) < 0) tab = 'feed';
+  if(tab !== UI.tab){ if(UI.sheet) closeSheet('keep'); UI.tab = tab; UI.arm = false; render(); $('#view').scrollTop = 0; }
+}
+/* another tab of the app changed the saved data: take it, so a stale tab can never undo a pause or a limit */
+function resync(){ load(); applyTheme(); if(UI.sheet) closeSheet(); else render(); }
+function tick(){
+  const n = checkOrders(now()); if(n){ toast(n > 1 ? n + ' waiting orders filled.' : 'A waiting order filled.'); save(); }
+  const ae = document.activeElement, typing = ae && /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName);
+  if(!UI.sheet && !typing && (n || UI.tab === 'feed' || UI.tab === 'wallet' || (UI.tab === 'markets' && S.ui.seg === 'pm'))) render();
+}
+function setupPWA(){
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); UI.install = e; if(UI.tab === 'account') render(); });
+  window.addEventListener('appinstalled', () => { UI.install = null; toast('OneSlip is installed.'); if(UI.tab === 'account') render(); });
+  /* the service worker keeps the app working with no internet. Not needed inside the Android app, where the files are already on the phone. */
+  if(IS_APP || !('serviceWorker' in navigator) || !/^https?:$/.test(location.protocol)) return;
+  try{
+    const had = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if(had) toast('OneSlip was updated. Close it and open it again to use the new version.'); });
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }catch(e){}
+}
+function boot(){
+  load();
+  const q = /[?&]dark=([01])/.exec(QS); if(q) UI.sysDark = q[1] === '1';
+  if(TEST && typeof TEST.now === 'number') G.__NOW = TEST.now;
+  applyTheme(); S.visits = (S.visits || 0) + 1; UI.online = navigator.onLine !== false;
+  $('#aboutPanel').innerHTML = aboutHTML(); PERSON = $('#acctBtn').innerHTML;
+  const tab = (location.hash || '').slice(1); UI.tab = TABS.indexOf(tab) < 0 ? 'feed' : tab;
+  /* listeners first, so taps still work even if the first screen fails to draw */
+  let lastTap = 0;
+  document.addEventListener('click', e => {
+    const el = e.target.closest ? e.target.closest('[data-act]') : null; if(!el || el.disabled) return;
+    const act = el.dataset.act, fn = ACT[act]; if(!fn) return;
+    e.preventDefault();
+    const at = Date.now(); if(GUARDED[act] && at - lastTap < TAP_GUARD) return;      /* a double tap must not confirm what the first tap just revealed */
+    lastTap = at;
+    try{ fn(el.dataset, el); }catch(err){ fail(err); }
+  });
+  document.addEventListener('keydown', e => {
+    if(e.key === 'Escape' && UI.sheet){ closeSheet(); return; }
+    if((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[role="button"][data-act]')){ e.preventDefault(); e.target.click(); }
+  });
+  document.addEventListener('input', e => {
+    if(e.target.id === 'stake'){ S.slip.stake = parseNum(e.target.value); refreshPlan(); }
+    else if(e.target.id === 'tkAmt' && UI.tk){ UI.tk.amt = parseNum(e.target.value); const el = $('#tkPlan'); if(el) el.innerHTML = tkPlanHTML(); }
+  });
+  document.addEventListener('change', e => {
+    const k = e.target.dataset ? e.target.dataset.chg : null, v = e.target.value;
+    if(k === 'cap'){ if(v === '') delete S.caps[S.market]; else S.caps[S.market] = +v; render(); }
+    if(k === 'capUsd'){ S.capUsd = v === '' ? null : +v; render(); }
+  });
+  document.addEventListener('submit', e => { e.preventDefault(); if(e.target.id === 'agentForm') say($('#agentIn').value); else if(e.target.id === 'acctForm') createAccount(); });
+  window.addEventListener('popstate', syncHash); window.addEventListener('hashchange', syncHash);
+  window.addEventListener('online', () => { UI.online = true; render(); }); window.addEventListener('offline', () => { UI.online = false; render(); });
+  try{ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme); }catch(e){}
+  window.addEventListener('storage', e => { if(e.key === KEY && e.newValue !== LAST_SAVED) resync(); });
+  document.addEventListener('visibilitychange', () => { if(document.hidden || !storageOK) return; try{ const raw = localStorage.getItem(KEY); if(raw && LAST_SAVED && raw !== LAST_SAVED) resync(); }catch(e){} });
+  try{ checkOrders(now()); }catch(e){}
+  render(); setupPWA(); setInterval(tick, 15000);
+}
+
+/* hooks the Android shell calls: back button and the phone's light or dark setting */
+window.OneSlip = {
+  version:VERSION,
+  back(){ if(UI.sheet){ closeSheet(); return true; } if(UI.tab !== 'feed'){ go('feed'); return true; } return false; },
+  sysDark(b){ UI.sysDark = !!b; applyTheme(); },
+  state(){ return S; }
+};
+boot();
+
+</script>
+</body>
+</html>
